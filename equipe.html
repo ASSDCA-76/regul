@@ -95,15 +95,23 @@ input{border-color:#DCE0EA}
 <script>
 'use strict';
 const T = new URLSearchParams(location.search).get('t');
+// Identification de l'équipier (si le PC l'exige) : jeton gardé sur le téléphone et dans l'adresse (bascule vers le PC de secours)
+const CLE_U = 'eq_u_' + T;
+let U = new URLSearchParams(location.search).get('u') || (() => { try { return localStorage.getItem(CLE_U) || ''; } catch (e) { return ''; } })();
+function fixerU(v) {
+  U = v || ''; try { if (U) localStorage.setItem(CLE_U, U); else localStorage.removeItem(CLE_U); } catch (e) { }
+  const q = new URLSearchParams(location.search); if (U) q.set('u', U); else q.delete('u'); history.replaceState(null, '', location.pathname + '?' + q.toString());
+}
+const QU = () => 't=' + encodeURIComponent(T) + (U ? '&u=' + encodeURIComponent(U) : '');
 const S = { e: null, carte: null, vc: 0, pos: null, posEnvoyee: null, envoiT: 0, gpsErr: null, batt: null, wl: null, alarme: null, lus: new Set(), enService: false, ok: true };
 const $ = s => document.querySelector(s);
 const app = $('#app');
 
 async function req(url, data) {
-  const r = await fetch(API.base + url + (url.includes('?') ? '&' : '?') + 't=' + encodeURIComponent(T), data === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+  const r = await fetch(API.base + url + (url.includes('?') ? '&' : '?') + QU(), data === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
   const j = await r.json().catch(() => ({}));
-  if (r.status === 409 && j.bascule) SECOURS.migrer(j.bascule, 'file_eq_' + T, '/api/eq/action?t=' + encodeURIComponent(T));
-  if (!r.ok) { const e = new Error(j.erreur || 'Erreur ' + r.status); e.code = r.status; throw e; }
+  if (r.status === 409 && j.bascule) SECOURS.migrer(j.bascule, 'file_eq_' + T, '/api/eq/action?' + QU());
+  if (!r.ok) { const e = new Error(j.erreur || 'Erreur ' + r.status); e.code = r.status; e.ident = !!j.ident; e.info = j; throw e; }
   return j;
 }
 const FILE = FileAttente('file_eq_' + T, c => req('/api/eq/action', c), () => boucle(true));
@@ -134,8 +142,10 @@ function appliquerLocal(c) { // affichage immédiat en attendant le réseau
 // ---------------- démarrage
 async function init() {
   if (!T) { app.innerHTML = '<div class="debut"><h1>QR code incomplet</h1><p>Scannez la carte QR de votre équipe.</p></div>'; return; }
+  if (U) fixerU(U);
   try { S.e = await req('/api/eq/etat'); definirVocabulaire(S.e.voc); }
-  catch (e) { app.innerHTML = `<div class="debut"><h1>Connexion impossible</h1><p>${esc(e.code ? e.message : 'Vérifiez la connexion du téléphone puis rechargez la page.')}</p><button onclick="location.reload()">Réessayer</button></div>`; return; }
+  catch (e) {
+    if (e.ident) return ecranIdent(e.info); app.innerHTML = `<div class="debut"><h1>Connexion impossible</h1><p>${esc(e.code ? e.message : 'Vérifiez la connexion du téléphone puis rechargez la page.')}</p><button onclick="location.reload()">Réessayer</button></div>`; return; }
   app.innerHTML = `<div class="debut"><div class="aide">ASSDCA · ${esc(S.e.evenement)}</div><h1>${esc(S.e.equipe.nom)}</h1>
     <p>Ce téléphone devient le terminal de l'équipe : il sonne à chaque alerte et transmet sa position au PC Secours.</p>
     <button id="go">▶ Prendre le service</button>
@@ -148,6 +158,30 @@ async function init() {
   if (appelInterrompu) proposerRepriseAppel({ qs: 't=' + encodeURIComponent(T), tel: (S.e.tel_pc || '').replace(/[^\d+]/g, '') });
 }
 const SESS = 'eq_sess_' + T;
+function ecranIdent(info, expire, ajout) {
+  info = info || {};
+  app.innerHTML = `<div class="debut"><div class="aide">ASSDCA · ${esc(info.evenement || (S.e && S.e.evenement) || '')}</div><h1>${esc(info.equipe || (S.e && S.e.equipe.nom) || 'Équipe')}</h1>
+    <p>${ajout ? 'Ajouter un équipier sur ce téléphone : il se connecte avec son propre identifiant.' : expire ? 'Votre session a pris fin : identifiez-vous de nouveau.' : 'Identifiez-vous avec votre identifiant et votre mot de passe ASSDCA.'}</p>
+    <form id="fIdent" style="display:flex;flex-direction:column;gap:10px;text-align:left">
+      <label style="font-size:14px">Identifiant</label><input id="iId" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="prenom.nom" style="font-size:18px;padding:12px;border-radius:10px;border:none">
+      <label style="font-size:14px">Mot de passe</label><input id="iMdp" type="password" required autocomplete="current-password" style="font-size:18px;padding:12px;border-radius:10px;border:none">
+      <button style="margin-top:6px">${ajout ? 'Ajouter cet équipier' : 'Se connecter'}</button>
+      ${ajout ? '<button type="button" id="bAnnId" style="background:transparent;color:#fff;box-shadow:none">Annuler</button>' : ''}
+      <div id="iErr" style="color:#ffd60a;font-weight:700;text-align:center"></div></form>
+    <div class="aide">Pas de compte ou mot de passe oublié : appelez le PC Secours ou un administrateur.</div></div>`;
+  if ($('#bAnnId')) $('#bAnnId').onclick = () => rendu(true);
+  $('#fIdent').onsubmit = async ev => {
+    ev.preventDefault(); $('#iErr').textContent = '';
+    try {
+      const r = await fetch(API.base + '/api/eq/login?' + QU(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ident: $('#iId').value.trim(), mdp: $('#iMdp').value }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { $('#iErr').textContent = j.erreur || 'Erreur ' + r.status; return; }
+      fixerU(j.u);
+      if (ajout) { await boucle(true); rendu(true); return; }
+      location.reload();
+    } catch (e) { $('#iErr').textContent = 'Pas de réseau : réessayez.'; }
+  };
+}
 async function demarrer() {
   try { localStorage.setItem(SESS, '1'); } catch (e) { }
   audio(); bip([660, 880], .12, .2);
@@ -248,7 +282,7 @@ setInterval(envoyerCouverture, 20000);
 setInterval(async () => { // sonde active en mode reconnaissance
   if (!S.enService || !S.reco) return;
   const t0 = performance.now();
-  try { await fetch(API.base + '/api/eq/etat?t=' + encodeURIComponent(T) + '&v=' + (S.e ? S.e.v : -1), { cache: 'no-store', signal: AbortSignal.timeout(8000) }); releverCouverture(true, Math.round(performance.now() - t0)); }
+  try { await fetch(API.base + '/api/eq/etat?' + QU() + '&v=' + (S.e ? S.e.v : -1), { cache: 'no-store', signal: AbortSignal.timeout(8000) }); releverCouverture(true, Math.round(performance.now() - t0)); }
   catch (e) { releverCouverture(false, 0); }
 }, 5000);
 function majReco() {
@@ -259,7 +293,7 @@ function majReco() {
   const b = $('#bReco'); if (b) b.textContent = S.reco ? '⏹ Arrêter la reconnaissance réseau' : '📶 Mode reconnaissance réseau';
 }
 // ---------- bascule vers le PC de secours si le PC principal ne répond plus
-setInterval(async () => { if (S.enService && S.derOk && Date.now() - S.derOk > 40000 && await SECOURS.verifier()) SECOURS.migrer(null, 'file_eq_' + T, '/api/eq/action?t=' + encodeURIComponent(T)); }, 10000);
+setInterval(async () => { if (S.enService && S.derOk && Date.now() - S.derOk > 40000 && await SECOURS.verifier()) SECOURS.migrer(null, 'file_eq_' + T, '/api/eq/action?' + QU()); }, 10000);
 async function activerNotif() {
   S.notif = await abonnerNotifications(S.e.vapid, sub => req('/api/eq/action', { type: 'abonnement', sub }));
   majNotif(); return S.notif;
@@ -323,6 +357,7 @@ async function boucle(force) {
     }
   } catch (e) {
     S.ok = false; if (!e.code) API.relancer();
+    if (e.ident) { S.enService = false; return ecranIdent(e.info, true); }
     if (e.code === 401 || e.code === 410) { app.innerHTML = `<div class="debut"><h1>QR code désactivé</h1><p>${esc(e.message)}</p></div>`; S.enService = false; return; }
   }
   if (S.ok) S.derOk = Date.now();
@@ -381,6 +416,7 @@ function rendu(complet) {
       <div id="zReco" class="bandeau" style="display:none;background:#e9f2ff;color:#1d2433;font-weight:400"></div>
       <button id="bSon" style="font-size:14px;padding:10px;background:#eef0f7">🔔 Tester la sonnerie${S.sonTest === true ? ' ✔' : S.sonTest === false ? ' ✘' : ''}</button>
       <button id="bReco" style="font-size:14px;padding:10px;background:#eef0f7">📶 Mode reconnaissance réseau</button>
+      ${S.e.ident ? `<div class="aide" style="text-align:center">👤 Connecté(s) : <b>${esc((S.e.membres || []).join(', ') || '–')}</b></div><button id="bAjEq" style="font-size:14px;padding:10px;background:#eef0f7">👤 Ajouter un équipier sur ce téléphone</button>` : ''}
       <button id="bFinServ" style="font-size:14px;padding:10px;background:transparent;color:#6b7280;box-shadow:none">🚪 Fin de service – déconnecter ce téléphone</button>
     </div>`;
     initMap(); majNotif();
@@ -388,8 +424,9 @@ function rendu(complet) {
     $('#bFinServ').onclick = async () => {
       if (S.e.mission) return alert('Terminez d\'abord la mission en cours.');
       if (!confirm('Terminer le service ? L\'équipe passe « Indisponible », le PC est informé et ce téléphone ne reçoit plus les alertes.')) return;
-      if (await action('fin_service')) { try { localStorage.removeItem(SESS); } catch (e) { } location.reload(); }
+      if (await action('fin_service')) { try { localStorage.removeItem(SESS); } catch (e) { } fixerU(''); location.reload(); }
     };
+    if ($('#bAjEq')) $('#bAjEq').onclick = () => ecranIdent(null, false, true);
     $('#bReco').onclick = () => { S.reco = !S.reco; S.couvT = 0; majReco(); if (!S.reco) envoyerCouverture(); };
     majReco();
     $('#bAppelPC').onclick = () => {
@@ -594,7 +631,7 @@ function majMap() {
   }
 }
 setInterval(() => { if (S.enService && S.e) { majIndic(); } }, 5000);
-window.urlVideo = () => API.base + '/api/eq/video?t=' + encodeURIComponent(T);
+window.urlVideo = () => API.base + '/api/eq/video?' + QU();
 API.pret(() => { app.innerHTML = '<div class="debut"><h1>Recherche du PC Secours…</h1><p>' + esc(API.diag() || 'Le PC de régulation est-il démarré ?') + '</p><p style="opacity:.7;font-size:14px">Nouvelle tentative automatique toutes les 5 secondes.</p></div>'; }).then(init);
 </script>
 </body>
