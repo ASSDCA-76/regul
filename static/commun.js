@@ -28,10 +28,15 @@ API.annonce = async () => {
 };
 API.joignable = async b => { try { const r = await fetch(b + '/api/secours/statut', { cache: 'no-store', signal: AbortSignal.timeout(6000) }); if (!r.ok) return false; const j = await r.json(); return !!j.actif; } catch (e) { return false; } };
 API.fixer = b => { API.base = b.replace(/\/$/, ''); try { localStorage.setItem('regul_base_' + API.cle.split('.')[0], API.base); } catch (e) { } };
+API.etat = '';
+API.diag = () => ({ cle: 'Lien incomplet : scannez le QR code de votre équipe (ou de votre poste) ou ouvrez le lien reçu par SMS.', annonce: 'Le PC n\'a pas encore annoncé son adresse : vérifiez qu\'il est démarré, avec internet, et que la page relais est enregistrée dans ses Paramètres.', reseau: 'Pas d\'accès à internet sur ce téléphone (ou service d\'annonce injoignable).', pc: 'Adresse du PC trouvée mais le PC ne répond pas : est-il allumé et connecté ?' })[API.etat] || '';
 API.trouver = async () => {
-  const c = []; try { const a = await API.annonce(); if (a) c.push(a); } catch (e) { }
+  const c = []; API.etat = '';
+  if (!API.cle.includes('.')) API.etat = 'cle';
+  else { try { const a = await API.annonce(); if (a) c.push(a); else API.etat = 'annonce'; } catch (e) { API.etat = 'reseau'; } }
   if (API.base) c.push(API.base);
-  for (const b of [...new Set(c)]) if (await API.joignable(b)) { API.fixer(b); return b; }
+  for (const b of [...new Set(c)]) if (await API.joignable(b)) { API.fixer(b); API.etat = ''; return b; }
+  if (c.length && !API.etat) API.etat = 'pc';
   return null;
 };
 API.pret = async attente => { if (!API.relais) return; while (!(await API.trouver())) { if (attente) attente(); await new Promise(r => setTimeout(r, 5000)); } };

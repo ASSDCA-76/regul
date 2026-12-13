@@ -594,7 +594,7 @@ function majMap() {
   }
 }
 setInterval(() => { if (S.enService && S.e) { majIndic(); } }, 5000);
-API.pret(() => { app.innerHTML = '<div class="debut"><h1>Recherche du PC Secours…</h1><p>Le PC de régulation est-il démarré ? Nouvelle tentative automatique toutes les 5 secondes.</p></div>'; }).then(init);
+API.pret(() => { app.innerHTML = '<div class="debut"><h1>Recherche du PC Secours…</h1><p>' + esc(API.diag() || 'Le PC de régulation est-il démarré ?') + '</p><p style="opacity:.7;font-size:14px">Nouvelle tentative automatique toutes les 5 secondes.</p></div>'; }).then(init);
 </script>
 </body>
 </html>
