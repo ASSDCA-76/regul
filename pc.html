@@ -1,0 +1,7 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="relais" content="1"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ASSDCA – Poste de régulation</title>
+<style>body{margin:0;font-family:"Open Sans",Arial,sans-serif;background:#1C1C68;color:#fff;display:flex;min-height:100vh;align-items:center;justify-content:center;text-align:center;padding:24px;box-sizing:border-box}img{width:84px;border-radius:50%;background:#fff}h1{font-family:Montserrat,Arial;font-size:22px}p{max-width:520px;margin:8px auto;opacity:.9}</style></head>
+<body><div><img src="static/logo.png" alt="ASSDCA"><h1>Connexion au poste de régulation…</h1><p id="d">Recherche de l'adresse du PC de régulation.</p><p style="font-size:13px;opacity:.7">Adresse à garder en favori : elle reste valable après chaque redémarrage du PC.</p></div>
+<script src="static/commun.js"></script>
+<script>API.pret(() => { document.getElementById('d').textContent = API.diag() || 'Le PC de régulation est-il démarré ? Nouvelle tentative toutes les 5 secondes.'; }).then(() => location.replace(API.base + '/pc'));</script>
+</body></html>
