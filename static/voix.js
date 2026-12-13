@@ -130,6 +130,7 @@ const Appel = {
       else if (m.type === 'aucun_pc') this.echec('aucun_pc');
       else if (m.type === 'sans_reponse') this.echec('sans_reponse');
       else if (m.type === 'decroche') { const rep = this.etat === 'reconnexion' || m.reprise; this.etat = 'en_ligne'; this.essais = 0; this.memoriser(); this.cb('en_ligne', Object.assign({ reprise: rep }, m)); }
+      else if (m.type === 'video') { Video.demande = !!m.on; if (!m.on) Video.arreter(true); majSlotVideo(); if (m.on && navigator.vibrate) try { navigator.vibrate([200, 100, 200]); } catch (e) { } }
       else if (m.type === 'fin') { const r = this.etat === 'reconnexion' ? 'introuvable' : m.raison; this.terminer(); this.cb('fin', Object.assign({}, m, { raison: r })); }
     };
     ws.onclose = () => { clearTimeout(delai); if (this.ws === ws && this.etat !== 'fin') this.coupure(); };
@@ -145,6 +146,7 @@ const Appel = {
   echec(raison, msg) { if (this.etat === 'fin') return; this.terminer(); this.cb('echec', { raison, msg }); },
   raccrocher() { if (this.ws && this.ws.readyState === 1) this.ws.send('{"type":"raccrocher"}'); this.terminer(); this.cb('fin', {}); },
   terminer() {
+    Video.arreter(); Video.demande = false;
     this.etat = 'fin'; Voix.arreter(); clearInterval(this.ping); clearTimeout(this.minRec); this.oublier();
     const w = this.ws; this.ws = null; if (w) { w.onclose = null; try { setTimeout(() => w.close(), 300); } catch (e) { } }
   },
@@ -206,8 +208,8 @@ function appelerPC({ qs, extra = {}, tel = '', reprise = null }) {
     } else if (etat === 'en_ligne') {
       const t0 = Date.now();
       d.innerHTML = `<h2>🎧 En ligne avec le PC Secours</h2><div>${esc(info.op || '')}</div><div id="chronoA" style="font-size:36px;font-weight:800">0 s</div>
-        ${info.reprise ? '<p style="background:#1e9e55;border-radius:10px;padding:8px">✔ Appel repris</p>' : ''}<p id="consSon" style="font-size:14px;opacity:.85"></p><div id="slotAppel"></div>` + btn('bSortie', '', 'background:#fff;color:#1C1C68;display:none') + btn('bMuet', '🔇 Couper mon micro', 'background:#fff;color:#1C1C68') + btn('bRac', 'Raccrocher', 'background:#d62828;color:#fff');
-      majSortie();
+        ${info.reprise ? '<p style="background:#1e9e55;border-radius:10px;padding:8px">✔ Appel repris</p>' : ''}<p id="consSon" style="font-size:14px;opacity:.85"></p><div id="slotVideo"></div><div id="slotAppel"></div>` + btn('bSortie', '', 'background:#fff;color:#1C1C68;display:none') + btn('bMuet', '🔇 Couper mon micro', 'background:#fff;color:#1C1C68') + btn('bRac', 'Raccrocher', 'background:#d62828;color:#fff');
+      majSortie(); majSlotVideo();
       chrono = setInterval(() => { const c = document.getElementById('chronoA'); if (c) c.textContent = fmtDuree(Date.now() - t0); }, 1000);
       let m = false; document.getElementById('bMuet').onclick = e => { m = !m; Voix.muet(m); e.target.textContent = m ? '🎙 Rétablir mon micro' : '🔇 Couper mon micro'; };
     } else if (etat === 'echec') {
@@ -247,4 +249,50 @@ function majAppelEntrant({ qs, appel, tel = '', position = () => ({}), refuser }
   const fermer = () => { clearInterval(AppelPC.son); d.remove(); AppelPC.d = null; };
   d.querySelector('#bDecPC').onclick = () => { audio(); fermer(); appelerPC({ qs, extra: Object.assign({ type: 'repondre', id: appel.id }, position() || {}), tel }); };
   d.querySelector('#bRefPC').onclick = () => { AppelPC.refuses.add(appel.id); fermer(); AppelPC.id = null; if (refuser) refuser(appel.id); };
+}
+
+// ---------- vidéo en direct vers le PC (pendant un appel) : images JPEG envoyées en continu
+const Video = {
+  actif: false, demande: false, flux: null, n: 0, err: '',
+  async demarrer() {
+    if (this.actif) return;
+    if (!window.urlVideo) return;
+    try { this.flux = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false }); }
+    catch (e) { this.err = 'Caméra refusée ou indisponible'; majSlotVideo(); return; }
+    this.actif = true; this.err = ''; majSlotVideo();
+    const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = this.flux; try { await v.play(); } catch (e) { }
+    const c = document.createElement('canvas'), ctx = c.getContext('2d');
+    const boucle = async () => {
+      if (!this.actif) return;
+      const w = v.videoWidth || 640, h = v.videoHeight || 480, k = Math.min(1, 560 / Math.max(w, h));
+      c.width = Math.round(w * k); c.height = Math.round(h * k);
+      try { ctx.drawImage(v, 0, 0, c.width, c.height); } catch (e) { }
+      const t0 = Date.now();
+      try {
+        const r = await fetch(window.urlVideo(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ img: c.toDataURL('image/jpeg', 0.55) }) });
+        if (r.status === 409) { this.arreter(); return; }
+        this.n++;
+      } catch (e) { }
+      setTimeout(boucle, Math.max(60, 260 - (Date.now() - t0)));
+    };
+    boucle();
+  },
+  arreter(silencieux) {
+    if (!this.actif) return;
+    this.actif = false; if (this.flux) this.flux.getTracks().forEach(t => t.stop()); this.flux = null;
+    if (!silencieux && window.urlVideo) fetch(window.urlVideo(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fin: true }) }).catch(() => { });
+    majSlotVideo();
+  },
+};
+function majSlotVideo() {
+  const z = document.getElementById('slotVideo'); if (!z) return;
+  if (Video.actif) {
+    z.innerHTML = `<div style="position:relative;margin:6px auto;max-width:260px"><video id="apVid" muted playsinline autoplay style="width:100%;border-radius:12px;background:#000"></video><span style="position:absolute;left:8px;top:8px;background:#D62828;color:#fff;font:700 12px Arial;padding:2px 8px;border-radius:999px">● EN DIRECT</span></div>
+      <button id="bVidStop" style="font:inherit;font-size:16px;font-weight:700;border:none;border-radius:12px;padding:12px;background:#fff;color:#1C1C68;width:100%">⏹ Arrêter la vidéo</button>`;
+    const v = document.getElementById('apVid'); if (v && Video.flux) { v.srcObject = Video.flux; v.play().catch(() => { }); }
+    document.getElementById('bVidStop').onclick = () => Video.arreter();
+  } else {
+    z.innerHTML = `<button id="bVidGo" style="font:inherit;font-size:${Video.demande ? 19 : 15}px;font-weight:700;border:none;border-radius:12px;padding:${Video.demande ? 16 : 10}px;width:100%;${Video.demande ? 'background:#ffd60a;color:#000' : 'background:rgba(255,255,255,.15);color:#fff'}">🎥 ${Video.demande ? 'Le PC demande la vidéo – Activer la caméra' : 'Montrer en vidéo au PC'}</button>${Video.err ? `<div style="font-size:13px;margin-top:4px">${Video.err}</div>` : ''}`;
+    document.getElementById('bVidGo').onclick = () => Video.demarrer();
+  }
 }

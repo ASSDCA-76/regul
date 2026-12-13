@@ -288,6 +288,7 @@ function confirmer() {
         if ($('#bRe')) $('#bRe').onclick = () => { d.remove(); confirmer(); }; $('#bFerme').onclick = () => { d.remove(); rendu(); }; });
   };
 }
+window.urlVideo = () => API.base + '/api/sig/video?p=' + encodeURIComponent(P);
 API.pret(() => { app.innerHTML = '<div class="plein" style="background:#1C1C68"><h1>Recherche du PC Secours…</h1><p>' + esc(API.diag() || 'Le PC de régulation est-il démarré ?') + '</p><p style="opacity:.7;font-size:14px">Nouvelle tentative automatique toutes les 5 secondes.</p></div>'; }).then(init);
 </script>
 </body>
