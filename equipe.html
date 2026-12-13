@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta name="relais" content="1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1C1C68">
+<link rel="apple-touch-icon" href="static/icone-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PC Secours">
+<title>Équipe – ASSDCA</title>
+<link rel="stylesheet" href="static/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Open+Sans:wght@400;600;700&display=swap">
+<style>
+:root{--navy:#1C1C68;--rouge:#d62828;--vert:#1e9e55}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;font-family:"Open Sans","Segoe UI",Roboto,Arial,sans-serif;background:#F1F4F4;color:#1d2433;font-size:16px}
+button{font:inherit;border:none;border-radius:12px;padding:14px;font-weight:700;cursor:pointer;background:#fff;color:#1d2433;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+button:active{transform:scale(.98)}
+.barre{position:sticky;top:0;z-index:1000;background:var(--navy);color:#fff;padding:10px 14px calc(10px) 14px;display:flex;align-items:center;gap:8px}
+.barre .n{font-weight:800;font-size:18px;flex:1}
+.ind{font-size:12px;background:rgba(255,255,255,.15);border-radius:10px;padding:2px 8px;white-space:nowrap}
+.ind.ko{background:var(--rouge)}.ind.ok{background:var(--vert)}
+.page{padding:12px;display:flex;flex-direction:column;gap:12px;max-width:640px;margin:0 auto}
+.carte{background:#fff;border-radius:14px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.mission{border-left:10px solid #888}
+.mission h2{margin:0 0 4px;font-size:22px}
+.lib{font-size:12px;color:#6b7280;text-transform:uppercase;letter-spacing:.5px;margin-top:8px}
+.grand{font-size:18px;font-weight:700}
+.dist{display:flex;align-items:center;gap:14px;margin:10px 0;background:#F1F4F4;border-radius:12px;padding:10px}
+.fleche{width:54px;height:54px;border-radius:50%;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center;font-size:30px;flex:none}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.st{color:#fff;font-size:17px;padding:18px 8px}
+.st.on{outline:4px solid #ffd60a}
+#mapE{height:300px;border-radius:14px;overflow:hidden}
+.msg{padding:8px 10px;border-radius:10px;margin:4px 0;font-size:15px}
+.msg.pc{background:#e9e9f7;margin-right:15%}.msg.moi{background:#eef7ee;text-align:right;margin-left:15%}
+.msg.pc.nouv{background:#ffd60a;font-weight:600}
+.chatl{max-height:260px;overflow:auto;display:flex;flex-direction:column}
+.chatq{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chatq button{font-size:14px;padding:8px 12px;border-radius:999px;background:#eef0f7;color:var(--navy);border:none}
+.msg small{display:block;color:#6b7280;font-size:11px}
+.alerte{position:fixed;inset:0;z-index:5000;background:var(--rouge);color:#fff;display:flex;flex-direction:column;justify-content:center;align-items:stretch;padding:24px;gap:16px;text-align:center;animation:fond 1s infinite}
+@keyframes fond{50%{background:#8b0000}}
+.alerte h1{font-size:40px;margin:0}
+.alerte .m{font-size:24px;font-weight:700}
+.alerte button{font-size:24px;padding:24px;background:#fff;color:var(--rouge)}
+.bandeau{background:#ffd60a;color:#000;border-radius:12px;padding:12px;font-weight:700}
+.debut{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:24px;gap:16px;text-align:center;background:var(--navy);color:#fff}
+.debut h1{margin:0;font-size:28px}
+.debut button{font-size:20px;padding:20px;background:#fff;color:var(--navy)}
+.aide{font-size:13px;color:#6b7280}
+#fBilan{position:fixed;inset:0;z-index:5000;background:#f2f3f7;overflow:auto;padding:0 0 30px}
+#fBilan .t{position:sticky;top:0;background:var(--navy);color:#fff;padding:12px 14px;font-weight:800;display:flex;align-items:center;gap:8px;z-index:2}
+#fBilan .t button{padding:8px 12px;font-size:14px}
+#fBilan .sec{background:#fff;margin:10px;border-radius:14px;padding:12px}
+#fBilan h3{margin:0 0 8px;font-size:15px;color:var(--navy)}
+.choix{display:flex;flex-wrap:wrap;gap:6px}
+.choix button{flex:1 1 30%;padding:12px 6px;font-size:14px;font-weight:600;background:#eef0f7;box-shadow:none}
+.choix button.on{background:var(--navy);color:#fff}
+.choix button.on.dang{background:var(--rouge)}
+.params{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.params label{font-size:12px;color:#6b7280}
+.params input{padding:8px;text-align:center}
+.debut .aide{color:#c9c9ef}
+textarea,input,select{font:inherit;width:100%;border:1px solid #ccd;border-radius:10px;padding:10px}
+.vide{text-align:center;color:#6b7280;padding:10px}
+a.btn,label.btn{display:block;text-align:center;text-decoration:none;border-radius:12px;padding:14px;font-weight:700;background:#fff;color:var(--navy);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.mk{border-radius:50%;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+
+/* ===== Habillage (maquette validée) ===== */
+h1,h2,.barre .n,.grand{font-family:Montserrat,"Segoe UI",Arial,sans-serif}
+button,.btn{border-radius:12px;box-shadow:none;border:1px solid #DCE0EA}
+.carte{border-radius:14px;box-shadow:0 1px 3px rgba(18,22,63,.08)}
+.bandeau{border-radius:12px}
+input{border-color:#DCE0EA}
+
+.barre,.debut{background:#12163F}
+.barre{padding:14px 16px}
+.st,.choix button.on{border:none}
+.barre{position:relative;padding-left:66px!important;min-height:52px}
+.barre::before{content:'';position:absolute;left:14px;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:50%;background:#fff url(/static/logo.png) center/40px no-repeat}
+.ronde-on{background:#1C1C68;color:#fff;border:none}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="static/vendor/leaflet/leaflet.js"></script>
+<script src="static/commun.js"></script>
+<script src="static/voix.js"></script>
+<script>
+'use strict';
+const T = new URLSearchParams(location.search).get('t');
+const S = { e: null, carte: null, vc: 0, pos: null, posEnvoyee: null, envoiT: 0, gpsErr: null, batt: null, wl: null, alarme: null, lus: new Set(), enService: false, ok: true };
+const $ = s => document.querySelector(s);
+const app = $('#app');
+
+async function req(url, data) {
+  const r = await fetch(API.base + url + (url.includes('?') ? '&' : '?') + 't=' + encodeURIComponent(T), data === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 409 && j.bascule) SECOURS.migrer(j.bascule, 'file_eq_' + T, '/api/eq/action?t=' + encodeURIComponent(T));
+  if (!r.ok) { const e = new Error(j.erreur || 'Erreur ' + r.status); e.code = r.status; throw e; }
+  return j;
+}
+const FILE = FileAttente('file_eq_' + T, c => req('/api/eq/action', c), () => boucle(true));
+const DIFFERABLES = ['statut', 'ack', 'message', 'lus', 'signalement', 'bilan', 'ronde'];
+async function action(type, d = {}) {
+  const corps = Object.assign({ type, uid: uidc(), t_orig: Date.now() + (S.offset || 0) }, d);
+  try { await req('/api/eq/action', corps); await boucle(true); return true; }
+  catch (e) {
+    if (e.code) { alert(e.message); return false; }
+    if (!DIFFERABLES.includes(type)) { alert('Pas de réseau : action NON transmise. Réessayez ou passez par la radio.'); return false; }
+    FILE.ajouter(corps); appliquerLocal(corps); rendu(true);
+    alert('Pas de réseau : action enregistrée sur le téléphone, elle partira automatiquement au retour du réseau (avec l\'heure réelle). Si c\'est urgent, passez par la radio.');
+    return true;
+  }
+}
+function appliquerLocal(c) { // affichage immédiat en attendant le réseau
+  const e = S.e.equipe, m = S.e.mission;
+  if (c.type === 'statut') { e.statut = c.statut; e.statut_t = c.t_orig; if (c.statut === 'dispo') S.e.mission = null; else if (m && m.engagement && !m.engagement.ack_t) m.engagement.ack_t = c.t_orig; }
+  if (c.type === 'ack' && m && m.engagement) m.engagement.ack_t = c.t_orig;
+  if (c.type === 'message') S.e.messages.push({ id: 'l' + c.uid, t: c.t_orig, de: e.id, a: 'pc', texte: c.texte + ' ⏳', int: m ? m.id : null });
+  if (c.type === 'bilan' && m && m.id === c.int) (m.mes_bilans = m.mes_bilans || []).push({ t: c.t_orig });
+  if (c.type === 'arrivee' && m && m.evac) m.evac.arrivee_t = c.t_orig;
+  if (c.type === 'statut' && c.statut === 'dispo' && e.ronde && e.ronde.pause) e.ronde.pause = null;
+  if (c.type === 'ronde') { if (c.etat === 'depart') { e.ronde = { debut: c.t_orig, note: c.note || '' }; e.statut = 'dispo'; } else e.ronde = null; }
+  if (c.type === 'lus') S.e.messages.forEach(x => { if (x.de === 'pc') x.lu = c.t_orig; });
+}
+
+// ---------------- démarrage
+async function init() {
+  if (!T) { app.innerHTML = '<div class="debut"><h1>QR code incomplet</h1><p>Scannez la carte QR de votre équipe.</p></div>'; return; }
+  try { S.e = await req('/api/eq/etat'); definirVocabulaire(S.e.voc); }
+  catch (e) { app.innerHTML = `<div class="debut"><h1>Connexion impossible</h1><p>${esc(e.code ? e.message : 'Vérifiez la connexion du téléphone puis rechargez la page.')}</p><button onclick="location.reload()">Réessayer</button></div>`; return; }
+  app.innerHTML = `<div class="debut"><div class="aide">ASSDCA · ${esc(S.e.evenement)}</div><h1>${esc(S.e.equipe.nom)}</h1>
+    <p>Ce téléphone devient le terminal de l'équipe : il sonne à chaque alerte et transmet sa position au PC Secours.</p>
+    <button id="go">▶ Prendre le service</button>
+    <div class="aide">Autorisez la <b>localisation</b>, le <b>micro</b> et les <b>notifications</b>. Entre deux missions vous pourrez verrouiller le téléphone : les alertes arrivent en notification. Volume multimédia au maximum, « Ne pas déranger » désactivé.</div></div>`;
+  lierManifeste();
+  $('#go').onclick = demarrer;
+  const appelInterrompu = appelMemorise('t=' + encodeURIComponent(T));
+  // Session gardée sur le téléphone : après une mise en veille ou un rechargement, retour direct au service
+  if (new URLSearchParams(location.search).get('reprise') || appelInterrompu || localStorage.getItem(SESS)) { demarrer(); document.addEventListener('click', () => audio(), { once: true }); }
+  if (appelInterrompu) proposerRepriseAppel({ qs: 't=' + encodeURIComponent(T), tel: (S.e.tel_pc || '').replace(/[^\d+]/g, '') });
+}
+const SESS = 'eq_sess_' + T;
+async function demarrer() {
+  try { localStorage.setItem(SESS, '1'); } catch (e) { }
+  audio(); bip([660, 880], .12, .2);
+  const pNotif = activerNotif(); // demandé pendant l'appui (exigé par les navigateurs)
+  S.enService = true;
+  pNotif.then(() => { if (Voix.disponible()) Voix.autoriser().catch(() => {}); });
+  gps();
+  if (new URLSearchParams(location.search).get('notif')) setTimeout(() => action('notif_ok'), 1500);
+  if (navigator.getBattery) navigator.getBattery().then(b => { const m = () => S.batt = Math.round(b.level * 100); m(); b.addEventListener('levelchange', m); }).catch(() => {});
+  if (S.e.equipe.statut === 'indispo') await action('statut', { statut: 'dispo' });
+  rendu(true);
+  boucle();
+  envoyerDiag(); setInterval(envoyerDiag, 300000);
+}
+// ---------- Bilan transmis au PC (brouillon gardé sur le téléphone en cas de rechargement)
+function formBilan(m) {
+  if ($('#fBilan')) return;
+  const cleB = 'bilan_' + T + '_' + m.id;
+  const prec = (m.mes_bilans || [])[(m.mes_bilans || []).length - 1];
+  let b; try { b = JSON.parse(localStorage.getItem(cleB) || 'null'); } catch (e) { }
+  if (!b) b = prec ? Object.assign(JSON.parse(JSON.stringify(prec)), { remarques: '', demandes: [] }) : { victime: { sexe: '', age: m.victime.age || '', dossard: m.victime.dossard || '', nom: m.victime.nom || '' }, plainte: m.motif || '', conscience: '', respiration: '', circulation: '', params: {}, lesions: '', gestes: [], demandes: [], remarques: '' };
+  b.params = b.params || {}; b.victime = b.victime || {};
+  const d = document.createElement('div'); d.id = 'fBilan';
+  const un = (k, opts, dang) => `<div class="choix" data-un="${k}">${Object.entries(opts).map(([v, l]) => `<button type="button" data-v="${v}" class="${b[k] === v ? 'on' : ''} ${dang.includes(v) ? 'dang' : ''}">${l}</button>`).join('')}</div>`;
+  const plusieurs = (k, l) => `<div class="choix" data-plus="${k}">${l.map(v => `<button type="button" data-v="${esc(v)}" class="${b[k].includes(v) ? 'on' : ''}">${esc(v)}</button>`).join('')}</div>`;
+  d.innerHTML = `<div class="t"><span style="flex:1">🩺 Bilan INT ${m.num}${prec ? ' – évolution' : ''}</span><button type="button" id="bbFerm">✕ Fermer</button></div>
+    <div class="sec"><h3>Victime</h3>
+      <div class="choix" data-un2="sexe">${['H', 'F'].map(v => `<button type="button" data-v="${v}" class="${b.victime.sexe === v ? 'on' : ''}">${v === 'H' ? 'Homme' : 'Femme'}</button>`).join('')}</div>
+      <div class="params" style="grid-template-columns:1fr 1fr 2fr;margin-top:6px"><div><label>Âge</label><input data-v2="age" inputmode="numeric" value="${esc(b.victime.age)}"></div><div><label>Dossard</label><input data-v2="dossard" inputmode="numeric" value="${esc(b.victime.dossard)}"></div><div><label>Nom</label><input data-v2="nom" value="${esc(b.victime.nom)}"></div></div>
+      <label class="lib">Plainte / circonstances</label><input data-t="plainte" value="${esc(b.plainte)}" placeholder="Ce que dit la victime, ce qui s'est passé"></div>
+    <div class="sec"><h3>Fonctions vitales</h3>
+      ${un('conscience', BILAN.conscience, ['inconscient'])}<div style="height:6px"></div>
+      ${un('respiration', BILAN.respiration, ['difficile', 'absente'])}<div style="height:6px"></div>
+      ${un('circulation', BILAN.circulation, ['non_controlee'])}</div>
+    <div class="sec"><h3>Paramètres <span class="aide">(si mesurés)</span></h3><div class="params">${BILAN.params.map(([k, l, u]) => `<div><label>${l}${u && u !== '' ? ' ' + u : ''}</label><input data-p="${k}" inputmode="${k === 'pa' ? 'text' : 'decimal'}" value="${esc(b.params[k] || '')}" placeholder="${k === 'pa' ? '13/8' : ''}"></div>`).join('')}</div></div>
+    <div class="sec"><h3>Lésions / signes</h3><input data-t="lesions" value="${esc(b.lesions)}" placeholder="Ex. déformation poignet gauche, plaie genou…">
+      <h3 style="margin-top:10px">Gestes réalisés</h3>${plusieurs('gestes', BILAN.gestes)}</div>
+    <div class="sec"><h3>Demande au PC</h3>${plusieurs('demandes', BILAN.demandes)}
+      <label class="lib">Remarques / évolution</label><textarea data-t="remarques" rows="2">${esc(b.remarques)}</textarea></div>
+    <div style="margin:10px"><button type="button" id="bbEnv" style="width:100%;font-size:19px;background:var(--vert);color:#fff">➤ Transmettre le bilan au PC</button>
+    <div class="aide" style="text-align:center;margin-top:6px">Bilan de transmission au PC. La fiche bilan complète reste à saisir dans MyDPS.</div></div>`;
+  document.body.appendChild(d);
+  const garder = () => { try { localStorage.setItem(cleB, JSON.stringify(b)); } catch (e) { } };
+  d.querySelectorAll('[data-un]').forEach(g => g.querySelectorAll('button').forEach(x => x.onclick = () => { const k = g.dataset.un; b[k] = b[k] === x.dataset.v ? '' : x.dataset.v; g.querySelectorAll('button').forEach(y => y.classList.toggle('on', y.dataset.v === b[k])); garder(); }));
+  d.querySelectorAll('[data-un2]').forEach(g => g.querySelectorAll('button').forEach(x => x.onclick = () => { b.victime.sexe = b.victime.sexe === x.dataset.v ? '' : x.dataset.v; g.querySelectorAll('button').forEach(y => y.classList.toggle('on', y.dataset.v === b.victime.sexe)); garder(); }));
+  d.querySelectorAll('[data-plus]').forEach(g => g.querySelectorAll('button').forEach(x => x.onclick = () => { const l = b[g.dataset.plus], v = x.dataset.v, k = l.indexOf(v); if (k < 0) l.push(v); else l.splice(k, 1); x.classList.toggle('on', k < 0); garder(); }));
+  d.querySelectorAll('[data-t]').forEach(x => x.oninput = () => { b[x.dataset.t] = x.value; garder(); });
+  d.querySelectorAll('[data-v2]').forEach(x => x.oninput = () => { b.victime[x.dataset.v2] = x.value; garder(); });
+  d.querySelectorAll('[data-p]').forEach(x => x.oninput = () => { b.params[x.dataset.p] = x.value; garder(); });
+  $('#bbFerm').onclick = () => d.remove();
+  $('#bbEnv').onclick = async () => {
+    if (!b.conscience && !b.respiration && !b.plainte && !b.remarques && !b.lesions) return alert('Bilan vide : renseignez au moins les fonctions vitales ou une remarque.');
+    if (detresseBilan(b) && !confirm('Bilan avec DÉTRESSE / demande de médecin : il sera signalé en urgence au PC. Transmettre ?')) return;
+    $('#bbEnv').disabled = true; $('#bbEnv').textContent = '⏳ Transmission…';
+    const envoi = Object.assign({}, b); delete envoi.t; delete envoi.eq; delete envoi.eq_nom; delete envoi.detresse;
+    if (await action('bilan', { int: m.id, bilan: envoi })) { try { localStorage.removeItem(cleB); } catch (e) { } d.remove(); bip([660, 880], .12, .2); if (detresseBilan(b)) alert('Bilan transmis. En détresse : confirmez aussi par radio ou en appelant le PC.'); }
+    else { $('#bbEnv').disabled = false; $('#bbEnv').textContent = '➤ Transmettre le bilan au PC'; }
+  };
+  if (prec || localStorage.getItem(cleB)) { /* rempli */ } else d.querySelector('[data-t="plainte"]').focus({ preventScroll: true });
+}
+// Pendant un appel, l'écran d'appel recouvre la page : le bouton photo de la mission s'y affiche aussi
+window.slotAppel = function slotAppel() {
+  const z = document.getElementById('slotAppel'); if (!z || !S.e) return;
+  if (S.photoSlot && Date.now() - S.photoSlot < 180000) return;
+  const m = S.e.mission, k = JSON.stringify([m && m.id, m && m.photo_demande]) + z.childElementCount;
+  if (k === S.cleSlot && z.childElementCount) return; S.cleSlot = k;
+  z.innerHTML = !m ? '' : `<label class="btn" style="display:block;margin:6px 0;${m.photo_demande ? 'background:#ffd60a;color:#000' : 'background:#fff;color:#1C1C68'}">📷 ${m.photo_demande ? 'Le PC demande une photo' : 'Envoyer une photo au PC'}<input type="file" accept="image/*" capture="environment" style="display:none"></label>`;
+  const i = z.querySelector('input'); if (!i) return;
+  i.onclick = () => { S.photoSlot = Date.now(); };
+  i.onchange = async () => {
+    const f = i.files[0]; if (!f) { S.photoSlot = 0; return; }
+    i.parentElement.firstChild.textContent = '⏳ Envoi de la photo… ';
+    try { const data = await photoCompressee(f); if (await action('photo', { data })) i.parentElement.firstChild.textContent = '✔ Photo envoyée au PC '; } catch (e) { alert(e.message); }
+    S.photoSlot = 0; setTimeout(() => { S.cleSlot = null; slotAppel(); }, 2500);
+  };
+};
+async function envoyerDiag() { try { await req('/api/eq/action', Object.assign({ type: 'diag' }, await diagnostic(S))); } catch (e) { } }
+// ---------- messages urgents : sonnerie répétée jusqu'à « Bien reçu »
+setInterval(() => { if (S.enService && S.e && S.e.messages.some(m => m.de === 'pc' && !m.lu && m.urgent)) { bip([988, 784, 988], .15, .45); if (navigator.vibrate) navigator.vibrate([300, 100, 300]); } }, 8000);
+// ---------- relevés de couverture réseau (passifs toutes les 30 s, toutes les 5 s en mode reconnaissance)
+const COUV = 'couv_' + T;
+S.reco = false; S.couvT = 0; S.couvStats = { ok: 0, ko: 0 };
+function releverCouverture(ok, ms) {
+  if (!S.pos || Date.now() - (S.pos.t || 0) > 60000) return;
+  const pas = S.reco ? 5000 : 30000; if (Date.now() - S.couvT < pas) return; S.couvT = Date.now();
+  let l = []; try { l = JSON.parse(localStorage.getItem(COUV) || '[]'); } catch (e) { }
+  l.push([S.pos.lat, S.pos.lng, Date.now() + (S.offset || 0), ok ? 1 : 0, ms, (navigator.connection && navigator.connection.effectiveType) || '']);
+  if (l.length > 3000) l = l.slice(-3000);
+  try { localStorage.setItem(COUV, JSON.stringify(l)); } catch (e) { }
+  S.couvStats[ok ? 'ok' : 'ko']++; majReco();
+}
+async function envoyerCouverture() {
+  let l = []; try { l = JSON.parse(localStorage.getItem(COUV) || '[]'); } catch (e) { }
+  if (!l.length) return;
+  try { await req('/api/eq/couverture', { points: l }); localStorage.setItem(COUV, JSON.stringify(JSON.parse(localStorage.getItem(COUV) || '[]').slice(l.length))); } catch (e) { }
+}
+setInterval(envoyerCouverture, 20000);
+setInterval(async () => { // sonde active en mode reconnaissance
+  if (!S.enService || !S.reco) return;
+  const t0 = performance.now();
+  try { await fetch(API.base + '/api/eq/etat?t=' + encodeURIComponent(T) + '&v=' + (S.e ? S.e.v : -1), { cache: 'no-store', signal: AbortSignal.timeout(8000) }); releverCouverture(true, Math.round(performance.now() - t0)); }
+  catch (e) { releverCouverture(false, 0); }
+}, 5000);
+function majReco() {
+  const z = $('#zReco'); if (!z) return;
+  let n = 0; try { n = JSON.parse(localStorage.getItem(COUV) || '[]').length; } catch (e) { }
+  z.innerHTML = S.reco ? `<b>📶 Mode reconnaissance actif</b> : un relevé toutes les 5 s (${S.couvStats.ok} bons, ${S.couvStats.ko} sans réseau${n ? ', ' + n + ' en attente d\'envoi' : ''}). Parcourez le tracé, page ouverte.` : '';
+  z.style.display = S.reco ? 'block' : 'none';
+  const b = $('#bReco'); if (b) b.textContent = S.reco ? '⏹ Arrêter la reconnaissance réseau' : '📶 Mode reconnaissance réseau';
+}
+// ---------- bascule vers le PC de secours si le PC principal ne répond plus
+setInterval(async () => { if (S.enService && S.derOk && Date.now() - S.derOk > 40000 && await SECOURS.verifier()) SECOURS.migrer(null, 'file_eq_' + T, '/api/eq/action?t=' + encodeURIComponent(T)); }, 10000);
+async function activerNotif() {
+  S.notif = await abonnerNotifications(S.e.vapid, sub => req('/api/eq/action', { type: 'abonnement', sub }));
+  majNotif(); return S.notif;
+}
+function majNotif() {
+  const z = $('#zNotif'); if (!z) return;
+  z.innerHTML = texteNotif(S.notif) + (S.notif !== 'ok' && S.notif !== 'ios' && S.notif !== 'non' ? '<button id="bNotif" style="margin-top:8px;width:100%">🔔 Activer les alertes écran verrouillé</button>' : '');
+  z.style.background = S.notif === 'ok' ? '#e8f6ee' : '#fff4e5'; z.style.color = '#1d2433'; z.style.fontWeight = '400';
+  if ($('#bNotif')) $('#bNotif').onclick = activerNotif;
+}
+if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', ev => { if (ev.data && ev.data.notif) { boucle(true); if (ev.data.test) action('notif_ok'); } });
+function majVeille() { // écran maintenu allumé uniquement pendant une mission (économie de batterie)
+  const besoin = S.enService && S.e && S.e.mission && document.visibilityState === 'visible';
+  if (besoin) veille(); else if (S.wl) { S.wl.release().catch(() => {}); S.wl = null; }
+}
+async function veille() {
+  try { if ('wakeLock' in navigator && !S.wl) { S.wl = await navigator.wakeLock.request('screen'); S.wl.addEventListener('release', () => S.wl = null); } } catch (e) { }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.enService) { majVeille(); boucle(true); envoyerPos(true); } });
+
+// ---------------- GPS
+function gps() {
+  if (!navigator.geolocation) { S.gpsErr = 'GPS non disponible sur ce navigateur'; return; }
+  if (!window.isSecureContext) { S.gpsErr = 'GPS bloqué : connexion non sécurisée (mode local)'; return; }
+  navigator.geolocation.watchPosition(p => {
+    S.pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, t: Date.now() }; S.gpsErr = null;
+    envoyerPos(false); majIndic(); majDist();
+  }, err => { S.gpsErr = err.code === 1 ? 'Localisation refusée : autorisez-la dans les réglages du navigateur' : 'Recherche du signal GPS…'; majIndic(); },
+  { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
+}
+async function envoyerPos(force) {
+  if (!S.pos) return;
+  const bouge = !S.posEnvoyee || distM([S.posEnvoyee.lat, S.posEnvoyee.lng], [S.pos.lat, S.pos.lng]) > 20;
+  const delai = Date.now() - S.envoiT;
+  if (!force && !(bouge && delai > 5000) && delai < 25000) return;
+  S.envoiT = Date.now();
+  try { await req('/api/eq/action', { type: 'position', lat: S.pos.lat, lng: S.pos.lng, acc: S.pos.acc, batt: S.batt }); S.posEnvoyee = S.pos; } catch (e) { S.envoiT = 0; }
+}
+setInterval(() => envoyerPos(false), 10000);
+
+// ---------------- boucle
+let minuteur = null, enCours = false;
+async function boucle(force) {
+  clearTimeout(minuteur);
+  if (enCours && !force) { minuteur = setTimeout(boucle, 2500); return; }
+  enCours = true; S.tBoucle = performance.now();
+  try {
+    const r = await req('/api/eq/etat?v=' + (force || !S.e ? -1 : S.e.v));
+    S.ok = true; S.offset = r.now - Date.now();
+    if (FILE.taille()) { FILE.vider(); }
+    if (r.secours) SECOURS.memoriser(r.secours);
+    if (!r.inchange) {
+      if (S.e && r.version && S.e.version && r.version !== S.e.version) S.majPage = true;
+      const avant = S.e; S.e = r; definirVocabulaire(r.voc);
+      if (r.vc !== S.vc) { try { S.carte = await req('/api/eq/carte'); S.vc = S.carte.vc; dessinerFond(); } catch (e) { } }
+      if (r.mission && r.mission.photo_demande && !(avant && avant.mission && avant.mission.photo_demande === r.mission.photo_demande)) { bip([880, 1175, 880], .15, .4); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); }
+      const cle = x => JSON.stringify([x.mission && x.mission.id, x.equipe.statut, x.mission && x.mission.photo_demande, x.mission && (x.mission.mes_bilans || []).length, x.exercice, x.mission && x.mission.engagement && x.mission.engagement.ack_t, x.mission && x.mission.evac]);
+      rendu(!avant || cle(avant) !== cle(r));
+      slotAppel();
+      majAppelEntrant({ qs: 't=' + encodeURIComponent(T), appel: r.equipe.appel_pc, tel: r.tel_pc || '', position: () => S.pos ? { lat: S.pos.lat, lng: S.pos.lng, acc: S.pos.acc } : {}, refuser: id => action('appel_refuser', { id }) });
+    }
+  } catch (e) {
+    S.ok = false; if (!e.code) API.relancer();
+    if (e.code === 401 || e.code === 410) { app.innerHTML = `<div class="debut"><h1>QR code désactivé</h1><p>${esc(e.message)}</p></div>`; S.enService = false; return; }
+  }
+  if (S.ok) S.derOk = Date.now();
+  if (S.enService) releverCouverture(S.ok, S.ok ? Math.round(performance.now() - S.tBoucle) : 0);
+  const ban = $('#perdu');
+  if (ban) ban.style.display = S.enService && Date.now() - (S.derOk || Date.now()) > 20000 ? 'block' : 'none';
+  majIndic();
+  enCours = false;
+  if (S.majPage && Appel.etat === 'fin' && !document.getElementById('fBilan') && !document.getElementById('ecranAppelPC') && !(document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && document.activeElement.value)) { location.reload(); return; }
+  if (S.enService) minuteur = setTimeout(boucle, 2500);
+}
+
+// ---------------- alarme
+function verifierAlarme() {
+  const m = S.e.mission;
+  const doitSonner = m && m.engagement && !m.engagement.ack_t;
+  const msgNonLu = S.e.messages.find(x => x.de === 'pc' && !x.lu);
+  if (doitSonner) { if (!S.alarme) { S.alarme = setInterval(() => { bip([988, 784, 988, 784], .18, .5); if (navigator.vibrate) navigator.vibrate([500, 200, 500]); }, 1600); bip([988, 784], .18, .5); } }
+  else if (S.alarme) { clearInterval(S.alarme); S.alarme = null; if (navigator.vibrate) navigator.vibrate(0); }
+  if (msgNonLu && !S.lus.has(msgNonLu.id)) { S.lus.add(msgNonLu.id); if (!doitSonner) { bip([880, 1175, 880], .15, .4); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } }
+  let ov = $('#alerte');
+  if (doitSonner) {
+    const pr = PRIO[m.priorite || ''];
+    const html = `<div class="aide" style="color:#fff">${esc(S.e.equipe.nom)}</div><h1>🔔 ALERTE</h1><div class="m">INT ${m.num} · ${esc(m.priorite || '')}</div>
+      <div class="m">${esc(m.motif || 'Intervention')}</div><div>${esc(lieuTexte(m))}</div>
+      ${S.pos && m.lieu.lat != null ? `<div class="m">À ${fmtDist(distM([S.pos.lat, S.pos.lng], [m.lieu.lat, m.lieu.lng]))} · direction ${capTexte(cap([S.pos.lat, S.pos.lng], [m.lieu.lat, m.lieu.lng]))}</div>` : ''}
+      <button id="bPart">✅ REÇU – ON PART</button><button id="bRecu" style="font-size:18px;padding:14px">Reçu (départ différé)</button>`;
+    if (!ov) { ov = document.createElement('div'); ov.id = 'alerte'; ov.className = 'alerte'; document.body.appendChild(ov); }
+    if (ov._h !== html) { ov._h = html; ov.innerHTML = html; $('#bPart').onclick = () => action('statut', { statut: 'en_route' }); $('#bRecu').onclick = () => action('ack'); }
+  } else if (ov) ov.remove();
+}
+function lieuTexte(m) {
+  const L = m.lieu; const p = S.carte && S.carte.parcours.find(x => x.id === L.parcours);
+  return [p && (p.nom + (L.km != null && L.km !== '' ? ' – km ' + String(L.km).replace('.', ',') : '')), L.desc].filter(Boolean).join(' · ') || (L.lat != null ? 'Voir le point GPS' : 'Lieu à préciser par le PC');
+}
+
+// ---------------- rendu
+function rendu(complet) {
+  if (!S.enService) return;
+  verifierAlarme(); majVeille();
+  const e = S.e.equipe, m = S.e.mission, st = STATUTS[e.statut];
+  if (complet || !$('#corps')) {
+    app.innerHTML = `<div class="barre"><span class="n">${esc(e.nom)}</span><span class="ind" id="iGps"></span><span class="ind" id="iNet"></span></div>
+    ${S.e.exercice ? '<div style="background:repeating-linear-gradient(45deg,#ffd60a 0 14px,#1d2433 14px 28px);color:#fff;text-align:center;font-weight:800;padding:6px;text-shadow:0 0 4px #000">🎭 EXERCICE EN COURS</div>' : ''}
+    <div id="zFile" class="bandeau" style="display:none;margin:12px 12px 0;background:#e67e00;color:#fff"></div>
+    <div id="perdu" class="bandeau" style="display:none;margin:12px;background:#d62828;color:#fff">⚠ Liaison avec le PC perdue (réseau ?). Les alertes ne peuvent plus arriver : passez par la radio ou appelez le PC${S.e.tel_pc ? ' au ' + esc(S.e.tel_pc) : ''}.</div>
+    <div class="page" id="corps">
+      <div class="carte" style="border-left:10px solid ${st.c}"><div class="lib" style="margin:0">Statut</div><div class="grand" style="color:${st.c}">${st.lib}</div></div>
+      <div id="zNotif" class="bandeau" style="font-size:14px"></div>
+      <div id="zMission"></div>
+      <div id="mapE"></div>
+      <div id="zMsg" class="carte"></div>
+      <button id="bAppelPC" style="background:var(--navy);color:#fff;font-size:18px">📞 Appeler le PC Secours</button>
+      ${S.e.tel_pc ? `<a href="tel:${esc(S.e.tel_pc.replace(/\s/g, ''))}" style="text-align:center;color:var(--navy);font-weight:600">ou par téléphone : ${esc(S.e.tel_pc)}</a>` : ''}
+      <div class="aide" style="text-align:center">En mission, l'écran reste allumé pour le guidage et la position. Entre deux missions, vous pouvez verrouiller le téléphone.</div>
+      <div id="zReco" class="bandeau" style="display:none;background:#e9f2ff;color:#1d2433;font-weight:400"></div>
+      <button id="bSon" style="font-size:14px;padding:10px;background:#eef0f7">🔔 Tester la sonnerie${S.sonTest === true ? ' ✔' : S.sonTest === false ? ' ✘' : ''}</button>
+      <button id="bReco" style="font-size:14px;padding:10px;background:#eef0f7">📶 Mode reconnaissance réseau</button>
+      <button id="bFinServ" style="font-size:14px;padding:10px;background:transparent;color:#6b7280;box-shadow:none">🚪 Fin de service – déconnecter ce téléphone</button>
+    </div>`;
+    initMap(); majNotif();
+    $('#bSon').onclick = async () => { S.sonTest = await testerSonnerie(); envoyerDiag(); $('#bSon').textContent = '🔔 Tester la sonnerie' + (S.sonTest ? ' ✔' : ' ✘'); };
+    $('#bFinServ').onclick = async () => {
+      if (S.e.mission) return alert('Terminez d\'abord la mission en cours.');
+      if (!confirm('Terminer le service ? L\'équipe passe « Indisponible », le PC est informé et ce téléphone ne reçoit plus les alertes.')) return;
+      if (await action('fin_service')) { try { localStorage.removeItem(SESS); } catch (e) { } location.reload(); }
+    };
+    $('#bReco').onclick = () => { S.reco = !S.reco; S.couvT = 0; majReco(); if (!S.reco) envoyerCouverture(); };
+    majReco();
+    $('#bAppelPC').onclick = () => {
+      const tel = (S.e.tel_pc || '').replace(/[^\d+]/g, '');
+      if ((!S.ok || !Voix.disponible()) && tel) { location.href = 'tel:' + tel; return; }
+      appelerPC({ qs: 't=' + encodeURIComponent(T), extra: S.pos ? { lat: S.pos.lat, lng: S.pos.lng, acc: S.pos.acc } : {}, tel });
+    };
+    renduMission(true);
+  } else renduMission(false);
+  renduMsg();
+  majIndic(); majMap();
+}
+function renduMission(complet) {
+  const z = $('#zMission'), m = S.e.mission, e = S.e.equipe;
+  if (!m) {
+    const zr = $('#rondeZone'), zv = zr ? zr.value : '', zf = zr && document.activeElement === zr;
+    const r = e.ronde;
+    z.innerHTML = `${r ? `<div class="carte ronde-on"><div class="lib" style="margin-top:0;color:#fff">🚶 EN RONDE</div>
+        <div style="font:700 20px Montserrat,sans-serif;margin:4px 0">depuis ${fmtH(r.debut)} · ${Math.max(0, Math.round((Date.now() + (S.offset || 0) - r.debut) / 60000))} min</div>${r.note ? `<div style="opacity:.9">${esc(r.note)}</div>` : ''}
+        <button id="bRondeFin" style="width:100%;margin-top:10px;background:#fff;color:#1C1C68;font-size:19px">↩ Retour de ronde</button>
+        <div style="font-size:13px;opacity:.85;margin-top:6px">Vous restez disponible : une alerte du PC interrompt la ronde automatiquement.</div></div>`
+      : `<div class="carte"><div class="lib" style="margin-top:0">Ronde</div>
+        <input id="rondeZone" placeholder="Secteur / itinéraire (facultatif)" maxlength="120" autocomplete="off" style="margin-top:6px">
+        <button id="bRonde" style="width:100%;margin-top:8px;background:#1C1C68;color:#fff;font-size:19px">🚶 Départ en ronde</button></div>`}
+      <div class="carte"><div class="lib" style="margin-top:0">Aucune mission en cours</div>
+      <div class="g2" style="margin-top:8px"><button class="st ${e.statut === 'dispo' ? 'on' : ''}" style="background:${STATUTS.dispo.c}" id="bDispo">Disponible</button>
+      <button class="st ${e.statut === 'indispo' ? 'on' : ''}" style="background:${STATUTS.indispo.c}" id="bIndispo">Indisponible</button></div>
+      <button style="width:100%;margin-top:10px;background:var(--rouge);color:#fff" id="bSignal">🚨 Signaler une victime ici</button>
+      <div class="aide" style="margin-top:6px">Vous découvrez une victime : ouvre une intervention à votre position et prévient le PC.</div></div>`;
+    $('#bDispo').onclick = () => action('statut', { statut: 'dispo' });
+    $('#bIndispo').onclick = () => action('statut', { statut: 'indispo' });
+    $('#bSignal').onclick = signaler;
+    if ($('#rondeZone')) { $('#rondeZone').value = zv; if (zf) $('#rondeZone').focus(); }
+    if ($('#bRonde')) $('#bRonde').onclick = () => action('ronde', { etat: 'depart', note: $('#rondeZone').value.trim() });
+    if ($('#bRondeFin')) $('#bRondeFin').onclick = () => { if (confirm('Confirmer le retour de ronde ?')) action('ronde', { etat: 'retour' }); };
+    return;
+  }
+  const pr = PRIO[m.priorite || ''], L = m.lieu;
+  if (complet || !$('#mDist')) {
+    z.innerHTML = `<div class="carte mission" style="border-left-color:${pr.c}">
+      <h2>INT ${m.num} <span style="color:${pr.c}">${esc(pr.lib)}</span></h2>
+      <div class="grand">${esc(m.motif || 'Motif à préciser')}</div>${m.motif_detail ? `<div>${esc(m.motif_detail)}</div>` : ''}
+      <div class="lib">Lieu</div><div>${esc(lieuTexte(m))}</div>
+      <div class="dist" id="mDist"></div>
+      ${L.lat != null ? `<div class="g2"><a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=${L.lat},${L.lng}&travelmode=walking" target="_blank">🧭 Google Maps</a>
+        <a class="btn" href="https://waze.com/ul?ll=${L.lat},${L.lng}&navigate=yes" target="_blank">🚗 Waze</a></div>
+        <div class="aide" style="margin-top:6px;text-align:center">GPS : ${fmtCoord(L.lat, L.lng)}</div>` : ''}
+      ${m.victime.nom || m.victime.dossard || m.victime.age ? `<div class="lib">Victime</div><div>${esc([m.victime.nom, m.victime.dossard && 'dossard ' + m.victime.dossard, m.victime.age && m.victime.age + ' ans', m.victime.sexe].filter(Boolean).join(' · '))}${m.nb_victimes > 1 ? ' · <b>' + m.nb_victimes + ' victimes</b>' : ''}</div>` : ''}
+      ${m.consignes ? `<div class="lib">Consignes du PC</div><div class="bandeau">${esc(m.consignes)}</div>` : ''}
+      ${m.appel.tel ? `<div class="lib">Appelant</div><a class="btn" href="tel:${esc(m.appel.tel.replace(/\s/g, ''))}">☎ ${esc(m.appel.nom || 'Appelant')} – ${esc(m.appel.tel)}</a>` : ''}
+      ${m.autres.length ? `<div class="lib">Autres équipes engagées</div><div>${m.autres.map(a => esc(a.nom) + ' (' + STATUTS[a.statut].lib + ')').join(', ')}</div>` : ''}
+      <button id="bBilan" style="width:100%;margin-top:10px;font-size:17px;${e.statut === 'sur_place' && !(m.mes_bilans || []).length ? 'background:#ffd60a;color:#000' : 'background:var(--navy);color:#fff'}">🩺 ${(m.mes_bilans || []).length ? 'Transmettre un nouveau bilan / évolution' : 'Transmettre le bilan au PC'}</button>
+      ${(m.mes_bilans || []).length ? `<div class="aide" style="text-align:center;margin-top:4px">✔ ${m.mes_bilans.length} bilan(s) transmis, dernier à ${fmtH(m.mes_bilans[m.mes_bilans.length - 1].t)}</div>` : ''}
+      <label class="btn" id="bPhoto" style="margin-top:10px;display:block;cursor:pointer;${m.photo_demande ? 'background:#ffd60a;color:#000' : ''}">📷 ${m.photo_demande ? 'Le PC demande une photo – ' : ''}Envoyer une photo au PC<input type="file" accept="image/*" capture="environment" id="fPhoto" style="display:none"></label>
+      ${m.evac ? `<div class="lib">🚑 Évacuation</div><div class="bandeau">${m.evac.destination ? 'Vers : <b>' + esc(m.evac.destination) + '</b>' : 'Destination : à confirmer avec le PC'}${m.evac.victime ? '<br>Victime : ' + esc(m.evac.victime) : ''}${m.evac.note ? '<br>' + esc(m.evac.note) : ''}</div>
+        ${m.evac.destination ? `<div class="g2" style="margin-top:6px"><a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(m.evac.destination)}" target="_blank">🧭 Google Maps</a><a class="btn" href="https://waze.com/ul?q=${encodeURIComponent(m.evac.destination)}&navigate=yes" target="_blank">🚗 Waze</a></div>` : ''}
+        ${m.evac.depart_t && !m.evac.arrivee_t ? '<button id="bArr" style="width:100%;margin-top:8px;font-size:17px;background:#c0392b;color:#fff">🏥 Arrivés à destination</button>' : m.evac.arrivee_t ? `<div class="aide" style="text-align:center;margin-top:6px">✔ Arrivée signalée à ${fmtH(m.evac.arrivee_t)}. À votre retour sur le dispositif : « Fin de mission – disponible ».</div>` : ''}` : ''}
+      <div class="lib">Mon statut</div>
+      <div class="g3" style="margin-top:6px">
+        ${['en_route', 'sur_place', 'evacuation'].map(s => `<button class="st ${e.statut === s ? 'on' : ''}" style="background:${STATUTS[s].c}" data-s="${s}">${STATUTS[s].lib}</button>`).join('')}</div>
+      <button style="width:100%;margin-top:8px;background:${STATUTS.dispo.c};color:#fff" id="bFin">✔ Fin de mission – disponible</button>
+      ${e.ronde ? `<div class="aide" style="margin-top:8px;text-align:center">🚶 Ronde en pause${e.ronde.note ? ' (' + esc(e.ronde.note) + ')' : ''} : elle reprendra automatiquement à la fin de la mission. <a href="#" id="bRondeStop">Ne pas la reprendre</a></div>` : ''}
+    </div>`;
+    $('#bBilan').onclick = () => formBilan(m);
+    if ($('#bArr')) $('#bArr').onclick = () => { if (confirm('Confirmer l\'arrivée à destination ?')) action('arrivee', {}); };
+    $('#fPhoto').onchange = async ev => {
+      const f = ev.target.files[0]; if (!f) return;
+      $('#bPhoto').firstChild.textContent = '⏳ Envoi de la photo… ';
+      try { const data = await photoCompressee(f); if (await action('photo', { data })) alert('Photo envoyée au PC'); } catch (e) { alert(e.message); }
+      rendu(true);
+    };
+    z.querySelectorAll('[data-s]').forEach(b => b.onclick = () => action('statut', { statut: b.dataset.s }));
+    if ($('#bRondeStop')) $('#bRondeStop').onclick = ev => { ev.preventDefault(); if (confirm('Terminer la ronde (elle ne reprendra pas après la mission) ?')) action('ronde', { etat: 'retour' }); };
+    $('#bFin').onclick = () => { if (confirm('Mission terminée ? Le PC sera informé et vous redevenez disponible.')) action('statut', { statut: 'dispo' }); };
+  }
+  majDist();
+}
+function majDist() {
+  const d = $('#mDist'); if (!d || !S.e || !S.e.mission) return;
+  const L = S.e.mission.lieu;
+  if (L.lat == null) { d.innerHTML = '<div>⏳ Position de la victime pas encore connue : le PC va la transmettre.</div>'; return; }
+  if (!S.pos) { d.innerHTML = '<div>📡 En attente de votre position GPS…</div>'; return; }
+  const a = [S.pos.lat, S.pos.lng], b = [L.lat, L.lng], c = cap(a, b);
+  d.innerHTML = `<div class="fleche"><span style="transform:rotate(${c}deg);display:inline-block">↑</span></div>
+    <div><div class="grand">${fmtDist(distM(a, b))}</div><div class="aide">à vol d'oiseau · direction ${capTexte(c)} (${Math.round(c)}°)<br>flèche orientée nord en haut</div></div>`;
+}
+function renduMsg() {
+  const z = $('#zMsg'); if (!z) return;
+  const m = S.e.mission;
+  // squelette construit une seule fois : la saisie en cours n'est pas effacée par les mises à jour
+  if (!$('#chatL')) {
+    z.innerHTML = `<div class="lib" style="margin-top:0" id="chatTit"></div>
+      <div id="chatL" class="chatl"></div>
+      <button id="bLu" style="width:100%;margin-top:6px;display:none;background:#1e9e55;color:#fff">✓ Bien reçu</button>
+      <div class="chatq" id="chatQ"></div>
+      <form id="fMsg" style="display:flex;gap:6px;margin-top:8px"><input id="msgT" placeholder="Message au PC…" autocomplete="off" maxlength="500"><button id="bMsg" style="background:var(--navy);color:#fff" aria-label="Envoyer">➤</button></form>`;
+    $('#bLu').onclick = () => action('lus');
+    $('#fMsg').onsubmit = async ev => { ev.preventDefault(); const t = $('#msgT').value.trim(); if (t && await action('message', { texte: t })) $('#msgT').value = ''; };
+  }
+  $('#chatTit').textContent = m ? `💬 Échanges avec le PC – INT ${m.num}` : '💬 Messages avec le PC';
+  const QR = m ? ['Bien reçu', 'Sur place', 'Victime stable', 'Besoin de renfort', 'Demande médecin', 'Demande évacuation', 'Rappelez-nous'] : ['Bien reçu', 'Disponible', 'Rappelez-nous'];
+  const zq = $('#chatQ');
+  if (zq.dataset.k !== QR.join()) {
+    zq.dataset.k = QR.join();
+    zq.innerHTML = QR.map(t => `<button type="button" data-q="${t}">${t}</button>`).join('');
+    zq.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { const u = /renfort|évacu|médecin/i.test(b.dataset.q); if (u && !confirm('Envoyer au PC : « ' + b.dataset.q + ' » ?')) return; action('message', { texte: b.dataset.q, urgent: u }); });
+  }
+  const l = S.e.messages.filter(x => m ? x.int === m.id || (!x.int && x.de === 'pc' && x.t > ((m.engagement || {}).alerte_t || 0)) : true).slice(-30);
+  const cle = l.map(x => x.id + ':' + (x.lu ? 1 : 0)).join(',');
+  const zl = $('#chatL');
+  if (zl.dataset.cle !== cle) {
+    zl.dataset.cle = cle;
+    zl.innerHTML = l.length ? l.map(x => x.de === 'pc'
+      ? `<div class="msg pc ${x.lu ? '' : 'nouv'}">${esc(x.texte)}<small>PC${x.auteur ? ' · ' + esc(x.auteur) : ''} · ${fmtH(x.t)}</small></div>`
+      : `<div class="msg moi">${esc(x.texte)}<small>Nous · ${fmtH(x.t)}${x.lu ? ' · lu ✓✓' : ' · ✓'}</small></div>`).join('') : '<div class="aide">Aucun message.</div>';
+    zl.scrollTop = zl.scrollHeight;
+  }
+  $('#bLu').style.display = l.some(x => x.de === 'pc' && !x.lu) ? '' : 'none';
+}
+const MOTIFS_SIG = ['Chute / traumatisme', 'Malaise', 'Douleur thoracique', 'Difficulté respiratoire', 'Plaie / saignement', 'Entorse / douleur membre', 'Hypothermie', 'Épuisement / crampes'];
+function signaler() {
+  if ($('#fBilan')) return;
+  const b = { motif: '', detail: '', priorite: '', conscient: '', respire: '', hemorragie: '', sexe: '', age: '', dossard: '', nom: '', nb: 1, repere: '' };
+  const d = document.createElement('div'); d.id = 'fBilan';
+  const deux = (k, l) => `<div class="choix" data-k="${k}">${l.map(([v, t, dang]) => `<button type="button" data-v="${v}" class="${dang ? 'dang' : ''}">${t}</button>`).join('')}</div>`;
+  d.innerHTML = `<div class="t" style="background:var(--rouge)"><span style="flex:1">🚨 Signaler une victime</span><button type="button" id="sgFerm">✕ Annuler</button></div>
+    <div class="sec"><h3>Motif</h3><div class="choix" data-k="motif">${MOTIFS_SIG.map(m => `<button type="button" data-v="${esc(m)}">${esc(m)}</button>`).join('')}</div>
+      <input data-t="detail" placeholder="Précision (ce qui s'est passé)" style="margin-top:8px" maxlength="300"></div>
+    <div class="sec"><h3>Urgence vitale ?</h3>
+      <label class="lib">Conscient</label>${deux('conscient', [['oui', 'Oui'], ['non', 'NON', 1]])}
+      <label class="lib">Respire</label>${deux('respire', [['oui', 'Oui'], ['non', 'NON', 1]])}
+      <label class="lib">Hémorragie importante</label>${deux('hemorragie', [['non', 'Non'], ['oui', 'OUI', 1]])}
+      <div class="aide" style="margin-top:6px">Inconscient, ne respire pas ou hémorragie : la fiche part automatiquement en P1.</div></div>
+    <div class="sec"><h3>Victime</h3>
+      <div class="params" style="grid-template-columns:1fr 1fr 1fr"><div><label>Dossard</label><input data-t="dossard" inputmode="numeric" maxlength="12"></div><div><label>Âge</label><input data-t="age" inputmode="numeric" maxlength="3"></div><div><label>Nb victimes</label><input data-t="nb" inputmode="numeric" value="1" maxlength="2"></div></div>
+      ${deux('sexe', [['H', 'Homme'], ['F', 'Femme']])}
+      <input data-t="nom" placeholder="Nom (facultatif)" style="margin-top:8px" maxlength="80">
+      <div class="aide" style="margin-top:6px">Avec le dossard, le PC retrouve le nom et le contact d'urgence dans le fichier des participants.</div></div>
+    <div class="sec"><h3>Lieu</h3><div class="aide">${S.pos ? '📍 Position GPS envoyée (±' + Math.round(S.pos.acc) + ' m) : parcours, km et repère proches calculés par le PC.' : '⚠ Pas de position GPS : décrivez le lieu.'}</div>
+      <input data-t="repere" placeholder="Repère (ex. sous le pont, entrée du bois…)" style="margin-top:8px" maxlength="120"></div>
+    <div style="margin:10px"><button type="button" id="sgEnv" style="width:100%;font-size:19px;background:var(--rouge);color:#fff">🚨 Envoyer au PC – nous sommes sur place</button></div>`;
+  document.body.appendChild(d);
+  d.querySelectorAll('[data-k]').forEach(g => g.querySelectorAll('button').forEach(x => x.onclick = () => { const k = g.dataset.k; b[k] = b[k] === x.dataset.v ? '' : x.dataset.v; g.querySelectorAll('button').forEach(y => y.classList.toggle('on', y.dataset.v === b[k])); }));
+  d.querySelectorAll('[data-t]').forEach(x => x.oninput = () => { b[x.dataset.t] = x.value; });
+  $('#sgFerm').onclick = () => d.remove();
+  $('#sgEnv').onclick = async () => {
+    const vital = b.conscient === 'non' || b.respire === 'non' || b.hemorragie === 'oui';
+    const motif = [b.motif, !b.motif && b.detail ? b.detail : ''].filter(Boolean)[0] || 'Victime découverte par une équipe';
+    const env = { motif, detail: b.motif ? b.detail : '', priorite: vital ? 'P1' : '', conscient: b.conscient, respire: b.respire, hemorragie: b.hemorragie, sexe: b.sexe, age: b.age.trim(), dossard: b.dossard.trim(), nom: b.nom.trim(), nb: b.nb, repere: b.repere.trim() };
+    if (S.pos) Object.assign(env, { lat: S.pos.lat, lng: S.pos.lng, acc: S.pos.acc });
+    $('#sgEnv').disabled = true; $('#sgEnv').textContent = '⏳ Envoi…';
+    if (await action('signalement', env)) { d.remove(); bip([660, 880], .12, .2); if (vital) alert('Signalement P1 transmis. Confirmez immédiatement par radio ou en appelant le PC.'); }
+    else { $('#sgEnv').disabled = false; $('#sgEnv').textContent = '🚨 Envoyer au PC – nous sommes sur place'; }
+  };
+}
+function majIndic() {
+  const g = $('#iGps'), n = $('#iNet'); if (!g) return;
+  const zf = $('#zFile'), nf = FILE.taille();
+  if (zf) { zf.style.display = nf ? 'block' : 'none'; zf.textContent = `⏳ ${nf} action(s) en attente d'envoi (pas de réseau) – envoi automatique dès le retour du réseau.`; }
+  if (S.gpsErr && !S.pos) { g.className = 'ind ko'; g.textContent = '📡 ' + S.gpsErr; }
+  else if (S.pos) { const vieux = Date.now() - S.pos.t > 60000; g.className = 'ind ' + (vieux ? 'ko' : 'ok'); g.textContent = '📡 ±' + Math.round(S.pos.acc) + ' m'; }
+  else { g.className = 'ind'; g.textContent = '📡 …'; }
+  n.className = 'ind ' + (S.ok ? 'ok' : 'ko'); n.textContent = S.ok ? 'PC ✓' : 'PC hors ligne';
+}
+
+// ---------------- carte
+let MAP, cFond, mMoi, mVict, mAutres, ligne, cadre = null;
+function initMap() {
+  MAP = L.map('mapE', { zoomControl: true, attributionControl: false }).setView((S.carte && S.carte.centre) || [49.7656, 1.3818], 14);
+  L.tileLayer(COUCHES_CARTE.plan.direct, { maxZoom: 19, maxNativeZoom: 18 }).addTo(MAP);
+  cFond = L.layerGroup().addTo(MAP); mAutres = L.layerGroup().addTo(MAP);
+  cadre = null; mMoi = mVict = ligne = null;
+  dessinerFond(); majMap();
+}
+function dessinerFond() {
+  if (!MAP || !S.carte) return; cFond.clearLayers();
+  for (const p of S.carte.parcours) if (p.pts.length) {
+    L.polyline(p.pts, { color: p.couleur, weight: 4, opacity: .8 }).bindTooltip(p.nom).addTo(cFond);
+    for (let k = 1; k < p.km; k++) { const pt = pointAuKm(p, k); L.circleMarker(pt, { radius: 3, color: p.couleur, weight: 1, fillOpacity: 1 }).bindTooltip(p.nom + ' km ' + k).addTo(cFond); }
+  }
+  for (const o of (S.carte.postes || [])) if (o.lat != null) L.circleMarker([o.lat, o.lng], { radius: 5, color: '#fff', weight: 1.5, fillColor: '#e67e00', fillOpacity: 1 }).bindTooltip('Signaleur ' + esc(o.nom)).addTo(cFond);
+  for (const o of S.carte.pois) { const t = POI_TYPES[o.type] || POI_TYPES.autre; L.marker([o.lat, o.lng], { icon: L.divIcon({ className: '', html: `<div style="background:${t.c};color:#fff;border-radius:6px;font-size:12px;font-weight:800;width:22px;height:22px;display:flex;align-items:center;justify-content:center;border:2px solid #fff">${t.ic}</div>`, iconSize: [22, 22], iconAnchor: [11, 11] }) }).bindTooltip(esc(o.nom)).addTo(cFond); }
+}
+function majMap() {
+  if (!MAP) return;
+  const m = S.e.mission;
+  if (S.pos) { if (!mMoi) mMoi = L.circleMarker([S.pos.lat, S.pos.lng], { radius: 9, color: '#fff', weight: 3, fillColor: '#1f6fd1', fillOpacity: 1 }).bindTooltip('Nous').addTo(MAP); else mMoi.setLatLng([S.pos.lat, S.pos.lng]); }
+  const v = m && m.lieu.lat != null ? [m.lieu.lat, m.lieu.lng] : null;
+  if (v) {
+    if (!mVict) mVict = L.marker(v, { icon: L.divIcon({ className: '', html: `<div class="mk" style="width:26px;height:26px;background:${PRIO[m.priorite || ''].c}"></div>`, iconSize: [26, 26], iconAnchor: [13, 13] }), zIndexOffset: 1000 }).bindTooltip('Victime INT ' + m.num).addTo(MAP);
+    else mVict.setLatLng(v);
+  } else if (mVict) { MAP.removeLayer(mVict); mVict = null; }
+  if (ligne) { MAP.removeLayer(ligne); ligne = null; }
+  if (v && S.pos) ligne = L.polyline([[S.pos.lat, S.pos.lng], v], { color: '#d62828', dashArray: '6 6', weight: 3 }).addTo(MAP);
+  mAutres.clearLayers();
+  if (m) for (const a of m.autres) if (a.pos) L.circleMarker([a.pos.lat, a.pos.lng], { radius: 7, color: '#fff', weight: 2, fillColor: STATUTS[a.statut].c, fillOpacity: 1 }).bindTooltip(esc(a.nom)).addTo(mAutres);
+  const cle = (m ? m.id : '') + '|' + (v ? v.join() : '') + '|' + (!!S.pos);
+  if (cle !== cadre) {
+    cadre = cle;
+    if (v && S.pos) MAP.fitBounds([[S.pos.lat, S.pos.lng], v], { padding: [40, 40], maxZoom: 17 });
+    else if (v) MAP.setView(v, 16); else if (S.pos) MAP.setView([S.pos.lat, S.pos.lng], 15);
+  }
+}
+setInterval(() => { if (S.enService && S.e) { majIndic(); } }, 5000);
+API.pret(() => { app.innerHTML = '<div class="debut"><h1>Recherche du PC Secours…</h1><p>Le PC de régulation est-il démarré ? Nouvelle tentative automatique toutes les 5 secondes.</p></div>'; }).then(init);
+</script>
+</body>
+</html>

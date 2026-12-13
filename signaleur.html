@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta name="relais" content="1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1C1C68">
+<link rel="apple-touch-icon" href="static/icone-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PC Secours">
+<title>Signaleur – ASSDCA</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Open+Sans:wght@400;600;700&display=swap">
+<style>
+:root{--navy:#1C1C68;--rouge:#d62828;--vert:#1e9e55}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;font-family:"Open Sans","Segoe UI",Roboto,Arial,sans-serif;background:#F1F4F4;color:#1d2433;font-size:16px}
+button,.btn{font:inherit;border:none;border-radius:14px;padding:16px;font-weight:700;cursor:pointer;background:#fff;color:#1d2433;box-shadow:0 1px 3px rgba(0,0,0,.15);display:block;width:100%;text-align:center;text-decoration:none}
+button:active{transform:scale(.98)}
+.barre{background:var(--navy);color:#fff;padding:12px 14px}
+.barre .n{font-weight:800;font-size:20px}.barre .s{font-size:13px;opacity:.85}
+.page{padding:14px;display:flex;flex-direction:column;gap:14px;max-width:560px;margin:0 auto}
+.carte{background:#fff;border-radius:14px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.sos{width:min(78vw,300px);height:min(78vw,300px);border-radius:50%;margin:10px auto;background:radial-gradient(circle at 35% 30%,#ff5a5a,#b00000);color:#fff;font-size:38px;font-weight:900;
+  box-shadow:0 0 0 10px rgba(214,40,40,.18),0 8px 24px rgba(176,0,0,.45);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.sos small{font-size:15px;font-weight:600;margin-top:8px;opacity:.95}
+.lib{font-size:12px;color:#6b7280;text-transform:uppercase;letter-spacing:.5px}
+.etape{display:flex;gap:10px;align-items:center;padding:6px 0;font-size:16px}
+.etape .o{width:26px;height:26px;border-radius:50%;background:#d5dbe0;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;flex:none}
+.etape.ok .o{background:var(--vert)}
+.photo{background:#ffd60a;color:#000;font-size:20px;padding:22px;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px rgba(255,214,10,.4)}}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.g2 button{font-size:15px;padding:14px 8px}
+input{font:inherit;width:100%;border:1px solid #ccd;border-radius:10px;padding:12px;margin:4px 0 10px}
+.aide{font-size:13px;color:#6b7280}
+.plein{position:fixed;inset:0;z-index:50;background:var(--rouge);color:#fff;display:flex;flex-direction:column;justify-content:center;padding:24px;gap:16px;text-align:center}
+.plein h1{font-size:34px;margin:0}
+.plein button{font-size:22px;padding:22px}
+.bandeau{background:#ffd60a;color:#000;border-radius:12px;padding:12px;font-weight:700}
+
+/* ===== Habillage (maquette validée) ===== */
+h1,h2,.barre .n,.grand{font-family:Montserrat,"Segoe UI",Arial,sans-serif}
+button,.btn{border-radius:12px;box-shadow:none;border:1px solid #DCE0EA}
+.carte{border-radius:14px;box-shadow:0 1px 3px rgba(18,22,63,.08)}
+.bandeau{border-radius:12px}
+input{border-color:#DCE0EA}
+
+.barre{background:#12163F;padding:18px 20px 16px}
+.barre .s{color:#B9BEDA;opacity:1;font-size:12px}.barre .n{font-size:21px;margin-top:2px}
+.sos{background:#D62828;border:10px solid #F7D4D4;box-shadow:0 16px 40px rgba(214,40,40,.35);letter-spacing:.04em}
+.barre{position:relative;padding-left:66px!important;min-height:52px}
+.barre::before{content:'';position:absolute;left:14px;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:50%;background:#fff url(/static/logo.png) center/40px no-repeat}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="static/commun.js"></script>
+<script src="static/voix.js"></script>
+<script>
+'use strict';
+const P = new URLSearchParams(location.search).get('p');
+const S = { e: null, pos: null, ok: true, demandes: new Set(), lus: new Set(), enPoste: false, envoi: null };
+const $ = s => document.querySelector(s);
+const app = $('#app');
+const cle = 'sig_' + P;
+async function req(url, data) {
+  const r = await fetch(API.base + url + (url.includes('?') ? '&' : '?') + 'p=' + encodeURIComponent(P), data === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data), keepalive: JSON.stringify(data).length < 60000 });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 409 && j.bascule) SECOURS.migrer(j.bascule, 'file_sig_' + P, '/api/sig/action?p=' + encodeURIComponent(P));
+  if (!r.ok) { const e = new Error(j.erreur || 'Erreur ' + r.status); e.code = r.status; throw e; }
+  return j;
+}
+const FILE = FileAttente('file_sig_' + P, c => req('/api/sig/action', c), () => { S.cleRendu = null; boucle(true); });
+async function action(type, d = {}) {
+  const corps = Object.assign({ type, uid: uidc(), t_orig: Date.now() + (S.offset || 0) }, d);
+  try { const r = await req('/api/sig/action', corps); boucle(true); return r; }
+  catch (e) {
+    if (e.code) { alert(e.message); return null; }
+    if (['precision', 'lus', 'lever', 'identite', 'alerte'].includes(type)) { FILE.ajouter(corps); S.cleRendu = null; rendu(); alert('Pas de réseau : enregistré sur le téléphone, envoi automatique au retour du réseau. Si c\'est urgent, appelez le PC.'); return { differe: true }; }
+    alert('Pas de réseau : NON transmis. Appelez le PC Secours.'); return null;
+  }
+}
+const telPc = () => (S.e && S.e.tel_pc || '').replace(/[^\d+]/g, '');
+
+const INSC = new URLSearchParams(location.search).get('inscription');
+async function inscription() {
+  let d; try { d = await (await fetch(API.base + '/api/insc?j=' + encodeURIComponent(INSC), { cache: 'no-store' })).json(); } catch (e) { d = null; }
+  if (!d) { app.innerHTML = '<div class="plein" style="background:#1C1C68"><h1>Connexion impossible</h1><p>Vérifiez le réseau du téléphone puis réessayez.</p><button onclick="location.reload()" style="color:#1C1C68">Réessayer</button></div>'; return; }
+  if (!d.valide) { app.innerHTML = `<div class="plein" style="background:#1C1C68"><h1>QR code périmé</h1><p>Demandez le QR code d'inscription à jour au PC Secours${d.tel_pc ? ' (' + esc(d.tel_pc) + ')' : ''}.</p></div>`; return; }
+  definirVocabulaire(d.voc);
+  const m = JSON.parse(localStorage.getItem('sig_insc') || '{}');
+  const lib = x => `${esc(x.nom)}${x.parcours ? ' – ' + esc(x.parcours) : ''}${x.km != null ? ' km ' + String(x.km).replace('.', ',') : ''}`;
+  app.innerHTML = `<div class="barre"><div class="s">ASSDCA · PC Secours · ${esc(d.evenement)}</div><div class="n">Signaleur : inscription</div></div>
+    <form class="page" id="fIns"><div class="carte"><h2 style="margin-top:0;color:#1C1C68">Je rejoins le dispositif</h2>
+    <label class="lib">Votre nom</label><input name="nom" required value="${esc(m.nom || '')}" autocomplete="name">
+    <label class="lib">Votre téléphone</label><input name="tel" type="tel" required value="${esc(m.tel || '')}" autocomplete="tel">
+    <label class="lib">Votre poste</label>
+    <select name="poste" style="font:inherit;width:100%;border:1px solid #ccd;border-radius:10px;padding:12px;margin:4px 0 10px;background:#fff">
+      <option value="">📍 Ma position actuelle (poste non listé)</option>
+      ${d.postes.filter(x => x.libre).length ? `<optgroup label="Postes libres">${d.postes.filter(x => x.libre).map(x => `<option value="${x.id}">${lib(x)}</option>`).join('')}</optgroup>` : ''}
+      ${d.postes.filter(x => !x.libre).length ? `<optgroup label="Postes déjà attribués">${d.postes.filter(x => !x.libre).map(x => `<option value="${x.id}">${lib(x)}</option>`).join('')}</optgroup>` : ''}
+    </select>
+    <div class="aide" id="insAide">Choisissez votre poste dans la liste, ou restez sur « Ma position actuelle » si vous êtes déjà sur place (la localisation sera demandée).</div>
+    <button style="background:#1C1C68;color:#fff;margin-top:12px">Valider</button></div></form>`;
+  $('#fIns').onsubmit = async ev => {
+    ev.preventDefault(); const f = Object.fromEntries(new FormData(ev.target));
+    localStorage.setItem('sig_insc', JSON.stringify({ nom: f.nom, tel: f.tel }));
+    const corps = { jeton: INSC, nom: f.nom, tel: f.tel, poste: f.poste || null };
+    if (!f.poste) {
+      $('#insAide').textContent = '📡 Recherche de votre position…';
+      try { const p = await new Promise((ok, ko) => navigator.geolocation.getCurrentPosition(ok, ko, { enableHighAccuracy: true, timeout: 20000 })); Object.assign(corps, { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }); }
+      catch (e) { $('#insAide').textContent = 'Position indisponible : autorisez la localisation, ou choisissez votre poste dans la liste.'; return; }
+    }
+    try {
+      const r = await fetch(API.base + '/api/insc', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) });
+      const j = await r.json(); if (!r.ok) throw new Error(j.erreur || 'Erreur');
+      localStorage.setItem('sig_' + j.token, JSON.stringify({ nom: f.nom, tel: f.tel }));
+      location.replace(API.relais ? 'signaleur.html?p=' + encodeURIComponent(j.token) + '&k=' + encodeURIComponent(API.cle) : '/signaleur?p=' + encodeURIComponent(j.token));
+    } catch (e) { alert(e.message === 'Failed to fetch' ? 'Pas de réseau : réessayez dans un instant.' : e.message); }
+  };
+}
+const SESS = 'sig_sess_' + P;
+async function deconnecter(lever) {
+  if (!confirm(lever ? 'Vous quittez votre poste ? Le PC sera informé et ce téléphone sera déconnecté.' : 'Vous déconnecter de ce poste ? Le PC sera informé. Vous ne recevrez plus les messages du PC sur ce téléphone.')) return;
+  if (await action('deconnexion', { lever: !!lever })) { try { localStorage.removeItem(SESS); } catch (e) { } location.reload(); }
+}
+async function init() {
+  if (INSC) return inscription();
+  if (!P) { app.innerHTML = '<div class="plein" style="background:#1C1C68"><h1>QR code incomplet</h1></div>'; return; }
+  try { S.e = await req('/api/sig/etat'); definirVocabulaire(S.e.voc); }
+  catch (e) { app.innerHTML = `<div class="plein" style="background:#1C1C68"><h1>Connexion impossible</h1><p>${esc(e.code ? e.message : 'Vérifiez la connexion internet du téléphone.')}</p><button onclick="location.reload()" style="color:#1C1C68">Réessayer</button></div>`; return; }
+  const id = JSON.parse(localStorage.getItem(cle) || 'null') || { nom: S.e.poste.signaleur.nom || '', tel: S.e.poste.signaleur.tel || '' };
+  app.innerHTML = `<div class="barre"><div class="s">ASSDCA · PC Secours · ${esc(S.e.evenement)}</div><div class="n">Poste ${esc(S.e.poste.nom)}</div></div>
+    <form class="page" id="fId"><div class="carte"><h2 style="margin-top:0;color:#1C1C68">Prise de poste</h2>
+    <p class="aide">En cas de problème sur votre poste (coureur blessé, malaise, chute…), ce téléphone alerte directement le PC Secours.</p>
+    <label class="lib">Votre nom</label><input name="nom" required value="${esc(id.nom)}" autocomplete="name">
+    <label class="lib">Votre téléphone (pour vous rappeler)</label><input name="tel" type="tel" required value="${esc(id.tel)}" autocomplete="tel">
+    <button style="background:#1C1C68;color:#fff">Je suis à mon poste</button>
+    <p class="aide">Autorisez les <b>notifications</b> : vous pourrez ensuite <b>verrouiller votre téléphone</b>, les messages du PC s'afficheront quand même. <b>Montez le volume multimédia</b> et désactivez « Ne pas déranger ». Autorisez la localisation si elle est demandée. Gardez cette page ouverte (vous pouvez verrouiller l'écran : l'alerte fonctionne dès que vous rouvrez la page).</p></div></form>`;
+  lierManifeste();
+  $('#fId').onsubmit = async ev => {
+    ev.preventDefault(); audio(); bip([660, 880], .1, .2);
+    const pNotif = activerNotif(); // pendant l'appui (exigé par les navigateurs)
+    const d = Object.fromEntries(new FormData(ev.target)); localStorage.setItem(cle, JSON.stringify(d));
+    pNotif.then(() => { if (Voix.disponible()) Voix.autoriser().catch(() => {}); });
+    if (await action('identite', d)) { S.enPoste = true; try { localStorage.setItem(SESS, '1'); } catch (e) { } gps(); if (new URLSearchParams(location.search).get('notif')) setTimeout(() => action('notif_ok'), 1500); rendu(); boucle(); envoyerDiag(); setInterval(envoyerDiag, 300000); }
+  };
+  const appelInterrompu = appelMemorise('p=' + encodeURIComponent(P));
+  // Session gardée sur le téléphone : après une mise en veille ou un rechargement, retour direct au poste
+  const session = localStorage.getItem(SESS) && S.e.poste.signaleur.nom;
+  if ((new URLSearchParams(location.search).get('reprise') || appelInterrompu || session) && id.nom && id.tel) { $('#fId').requestSubmit(); document.addEventListener('click', () => audio(), { once: true }); }
+  if (appelInterrompu) proposerRepriseAppel({ qs: 'p=' + encodeURIComponent(P), tel: telPc() });
+}
+async function activerNotif() {
+  S.notif = await abonnerNotifications(S.e.vapid, sub => req('/api/sig/action', { type: 'abonnement', sub }));
+  S.cleRendu = null; if (S.enPoste) rendu(); return S.notif;
+}
+if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', ev => { if (ev.data && ev.data.notif) { boucle(true); if (ev.data.test) action('notif_ok'); } });
+async function veille() { try { if ('wakeLock' in navigator && !S.wl) { S.wl = await navigator.wakeLock.request('screen'); S.wl.addEventListener('release', () => S.wl = null); } } catch (e) { } }
+async function envoyerDiag() { try { await req('/api/sig/action', Object.assign({ type: 'diag' }, await diagnostic(S))); } catch (e) { } }
+setInterval(() => { if (S.enPoste && S.e && S.e.messages.some(m => m.de === 'pc' && !m.lu && m.urgent)) { bip([988, 784, 988], .15, .45); if (navigator.vibrate) navigator.vibrate([300, 100, 300]); } }, 8000);
+setInterval(async () => { if (S.enPoste && S.derOk && Date.now() - S.derOk > 40000 && await SECOURS.verifier()) SECOURS.migrer(null, 'file_sig_' + P, '/api/sig/action?p=' + encodeURIComponent(P)); }, 10000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.enPoste) { boucle(true); } });
+window.addEventListener('focus', () => { if (S.photoEnCours && Date.now() - S.photoEnCours > 1500) setTimeout(() => { if (S.photoEnCours && !document.querySelector('[data-photo]')?.files.length) { S.photoEnCours = 0; S.cleRendu = null; rendu(); } }, 1500); });
+function gps() {
+  if (!navigator.geolocation || !window.isSecureContext) return;
+  navigator.geolocation.watchPosition(p => { S.pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy), t: Date.now() }; }, () => {}, { enableHighAccuracy: true, maximumAge: 15000, timeout: 30000 });
+}
+let minuteur = null, enCours = false;
+async function boucle(force) {
+  clearTimeout(minuteur);
+  if (enCours && !force) { minuteur = setTimeout(boucle, 3000); return; }
+  enCours = true;
+  try {
+    const r = await req('/api/sig/etat?v=' + (force || !S.e ? -1 : S.e.v)); S.ok = true; S.derOk = Date.now(); S.offset = r.now - Date.now();
+    if (r.secours) SECOURS.memoriser(r.secours);
+    if (FILE.taille()) FILE.vider();
+    if (!r.inchange) { if (S.e && r.version && S.e.version && r.version !== S.e.version) S.majPage = true; S.e = r; definirVocabulaire(r.voc); rendu(); slotAppel(); majAppelEntrant({ qs: 'p=' + encodeURIComponent(P), appel: r.appel_pc, tel: r.tel_pc || '', position: () => S.pos || {}, refuser: id => req('/api/sig/action', { type: 'appel_refuser', id }).catch(() => { }) }); }
+  } catch (e) { S.ok = false; if (!e.code) API.relancer(); if (e.code === 401 || e.code === 410) { app.innerHTML = `<div class="plein" style="background:#1C1C68"><h1>QR code désactivé</h1><p>${esc(e.message)}</p></div>`; S.enPoste = false; return; } majReseau(); }
+  enCours = false;
+  if (S.majPage && Appel.etat === 'fin' && !document.getElementById('ecranAppel') && !document.getElementById('ecranAppelPC') && !(document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && document.activeElement.value)) { location.reload(); return; }
+  if (S.enPoste) minuteur = setTimeout(boucle, 3000);
+}
+function majReseau() { const n = $('#net'); if (n) n.style.display = S.ok ? 'none' : 'block'; if (!S.ok) { S.cleRendu = null; rendu(); } }
+
+function rendu() {
+  if (!S.enPoste || $('#confirme')) return;
+  if (S.photoEnCours && Date.now() - S.photoEnCours < 180000) return; // ne pas détruire le sélecteur de photo ouvert
+  const e = S.e, ouv = e.alertes.filter(a => a.etat === 'ouverte');
+  const cleRendu = JSON.stringify([e.alertes, e.messages, e.poste, e.tel_pc, e.exercice, FILE.taille(), S.ok, S.sonTest, S.notif, e.cloture]);
+  if (cleRendu === S.cleRendu && $('#bSos')) return;
+  S.cleRendu = cleRendu;
+  // sonnerie pour demande de photo ou message du PC
+  for (const a of ouv) if (a.photo_demande && !S.demandes.has(a.id + a.photo_demande)) { S.demandes.add(a.id + a.photo_demande); bip([880, 1175, 880], .15, .45); if (navigator.vibrate) navigator.vibrate([300, 100, 300]); }
+  const msgs = e.messages.filter(m => m.de === 'pc' && !m.lu);
+  for (const m of msgs) if (!S.lus.has(m.id)) { S.lus.add(m.id); bip([880, 1175], .15, .4); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); }
+  const tel = telPc();
+  app.innerHTML = `<div class="barre"><div class="s">ASSDCA · PC Secours${e.poste.parcours ? ' · ' + esc(e.poste.parcours) + (e.poste.km != null ? ' km ' + String(e.poste.km).replace('.', ',') : '') : ''}</div><div class="n">Poste ${esc(e.poste.nom)}</div><div class="s">${esc(e.poste.signaleur.nom)}</div></div>
+ ${e.exercice ? '<div style="background:repeating-linear-gradient(45deg,#ffd60a 0 14px,#1d2433 14px 28px);color:#fff;text-align:center;font-weight:800;padding:6px;text-shadow:0 0 4px #000">🎭 EXERCICE EN COURS</div>' : ''}
+  <div class="page">
+    ${FILE.taille() ? `<div class="bandeau" style="background:#e67e00;color:#fff">⏳ ${FILE.taille()} envoi(s) en attente (pas de réseau) – transmission automatique dès le retour du réseau.</div>` : ''}
+    ${e.poste.leve ? `<div class="carte" style="border-left:8px solid #1e9e55"><b>🏁 Poste levé à ${fmtH(e.poste.leve)}</b> – merci ! Le bouton ALERTE reste disponible sur le trajet du retour.<button id="bRetablir" style="margin-top:8px;font-size:14px;padding:10px">Annuler : je suis encore en poste</button></div>` : ''}
+    <div id="net" class="bandeau" style="display:${S.ok ? 'none' : 'block'};background:#d62828;color:#fff">⚠ Pas de réseau : l'alerte ne peut pas partir. Appelez le PC${e.tel_pc ? ' au ' + esc(e.tel_pc) : ''}.</div>
+    ${msgs.length ? `<div class="bandeau">📩 PC Secours : ${msgs.map(m => esc(m.texte)).join('<br>')}<button style="margin-top:8px" id="bLu">Bien reçu</button></div>` : ''}
+    ${ouv.map(a => `<div class="carte" style="border-left:8px solid #d62828">
+      <div class="lib">Alerte en cours · INT ${a.num} · ${fmtH(a.cree)}</div>
+      ${a.photo_demande ? `<label class="btn photo" style="margin:10px 0">📷 Le PC demande une photo<br><span style="font-size:15px">Appuyez pour photographier</span><input type="file" accept="image/*" capture="environment" data-photo="${a.id}" style="display:none"></label>` : ''}
+      <div class="etape ok"><span class="o">✓</span>Alerte reçue par le PC</div>
+      <div class="etape ${a.vue ? 'ok' : ''}"><span class="o">${a.vue ? '✓' : '…'}</span>${a.vue ? 'Prise en compte par un régulateur' : 'En attente du régulateur'}</div>
+      <div class="etape ${a.equipes.length ? 'ok' : ''}"><span class="o">${a.equipes.length ? '✓' : '…'}</span>${a.equipes.length ? a.equipes.map(x => `${esc(x.nom)} : <b>${STATUTS[x.statut].lib}</b>`).join('<br>') : 'Équipe de secours en cours d\'engagement'}</div>
+      ${a.nb_photos ? `<div class="aide">📷 ${a.nb_photos} photo(s) envoyée(s)</div>` : ''}
+      ${!a.motif ? `<div class="lib" style="margin-top:10px">Préciser au PC (facultatif)</div>
+      <div class="g2" style="margin-top:6px">${['Coureur au sol / blessé', 'Malaise', 'Ne répond plus', 'Coureur égaré', 'Chute', 'Autre problème'].map(t => `<button data-prec="${a.id}" data-t="${t}">${t}</button>`).join('')}</div>` : `<div class="aide" style="margin-top:6px">Signalé : ${esc(a.motif)}</div>`}
+      <label class="btn" style="margin-top:10px">📷 Envoyer une photo<input type="file" accept="image/*" capture="environment" data-photo="${a.id}" style="display:none"></label>
+    </div>`).join('')}
+    <div class="bandeau" style="font-weight:400;font-size:14px;background:${S.notif === 'ok' ? '#e8f6ee' : '#fff4e5'}">${texteNotif(S.notif)}${S.notif && !['ok', 'ios', 'non'].includes(S.notif) ? '<button id="bNotif" style="margin-top:8px">🔔 Activer les alertes écran verrouillé</button>' : ''}</div>
+    <button id="bAppel" style="background:#1C1C68;color:#fff;font-size:19px">📞 Appeler le PC Secours</button>
+    ${tel ? `<a href="tel:${tel}" style="text-align:center;color:#1C1C68;font-weight:600">ou par téléphone : ${esc(e.tel_pc)}</a>` : ''}
+    <button class="sos" id="bSos">🚨 ALERTE<small>Prévenir le PC Secours</small></button>
+    <div class="aide" style="text-align:center">Un appui envoie la position de votre poste au PC puis vous met en communication avec le régulateur. Restez auprès de la victime si possible.</div>
+    ${e.alertes.filter(a => a.etat !== 'ouverte').map(a => `<div class="aide">INT ${a.num} terminée.</div>`).join('')}
+ <button id="bSon" style="font-size:14px;padding:10px;background:#eef0f7;margin-top:6px">🔔 Tester la sonnerie${S.sonTest === true ? ' ✔' : S.sonTest === false ? ' ✘' : ''}</button>
+    ${!e.poste.leve ? `<button id="bLever" style="background:#1e9e55;color:#fff;margin-top:8px">${!e.voc || e.voc.serre_file ? '🏁 Le serre-file est passé – lever mon poste' : '🏁 Fin de service – je quitte mon poste'}</button>` : ''}
+    <button id="bDeco" style="font-size:14px;padding:10px;background:transparent;color:#6b7280;box-shadow:none;margin-top:4px">🚪 Me déconnecter de ce téléphone</button>
+    <div class="aide" style="text-align:center">Vous pouvez verrouiller le téléphone ou fermer la page : en la rouvrant, vous revenez directement à votre poste.</div>
+  </div>`;
+  $('#bSos').onclick = confirmer;
+  $('#bAppel').onclick = () => appeler();
+  if ($('#bNotif')) $('#bNotif').onclick = activerNotif;
+  $('#bSon').onclick = async () => { S.sonTest = await testerSonnerie(); envoyerDiag(); S.cleRendu = null; rendu(); };
+  $('#bDeco').onclick = () => deconnecter(false);
+  if ($('#bLever') && e.voc && !e.voc.serre_file) $('#bLever').onclick = () => deconnecter(true);
+  else if ($('#bLever')) $('#bLever').onclick = () => { if (confirm(!e.voc || e.voc.serre_file ? vocTexte('Le serre-file (dernier coureur) est passé à votre poste ? Le PC sera informé que votre poste est levé.') : 'Vous quittez votre poste ? Le PC sera informé.')) action('lever'); };
+  if ($('#bRetablir')) $('#bRetablir').onclick = () => action('lever', { annuler: true });
+  if ($('#bLu')) $('#bLu').onclick = () => action('lus');
+  document.querySelectorAll('[data-prec]').forEach(b => b.onclick = () => action('precision', { id: b.dataset.prec, motif: b.dataset.t }));
+  lierPhotos(app);
+}
+function lierPhotos(racine) {
+  racine.querySelectorAll('[data-photo]').forEach(i => i.onclick = () => { S.photoEnCours = Date.now(); });
+  racine.querySelectorAll('[data-photo]').forEach(i => i.onchange = async () => {
+    const f = i.files[0]; if (!f) { S.photoEnCours = 0; return; }
+    i.parentElement.firstChild.textContent = '⏳ Envoi de la photo…';
+    try { const data = await photoCompressee(f); S.photoEnCours = 0; if (await action('photo', { id: i.dataset.photo, data })) { i.parentElement.firstChild.textContent = '✔ Photo envoyée au PC'; setTimeout(() => { S.cleRendu = null; S.cleSlot = null; slotAppel(); }, 2500); if (!document.getElementById('ecranAppel')) alert('Photo envoyée au PC'); } }
+    catch (e) { alert(e.message); }
+    S.photoEnCours = 0; S.cleRendu = null; S.cleSlot = null; rendu(); slotAppel();
+  });
+}
+// Pendant un appel, l'écran d'appel recouvre la page : la demande de photo du PC s'y affiche aussi
+window.slotAppel = function slotAppel() {
+  const z = document.getElementById('slotAppel'); if (!z || !S.e) return;
+  if (S.photoEnCours && Date.now() - S.photoEnCours < 180000) return;
+  const ouv = S.e.alertes.filter(a => a.etat === 'ouverte');
+  const cleSlot = JSON.stringify(ouv.map(a => [a.id, a.photo_demande, a.nb_photos])) + z.childElementCount;
+  if (cleSlot === S.cleSlot && z.childElementCount) return; S.cleSlot = cleSlot;
+  const a = ouv.find(x => x.photo_demande) || ouv[ouv.length - 1];
+  z.innerHTML = !a ? '' : a.photo_demande
+    ? `<label class="btn photo" style="display:block;margin:6px 0">📷 Le PC demande une photo<br><span style="font-size:15px">Appuyez pour photographier (l'appel continue)</span><input type="file" accept="image/*" capture="environment" data-photo="${a.id}" style="display:none"></label>`
+    : `<label class="btn" style="display:block;margin:6px 0;background:#fff;color:#1C1C68">📷 Envoyer une photo au PC${a.nb_photos ? ` <small>(${a.nb_photos} envoyée${a.nb_photos > 1 ? 's' : ''})</small>` : ''}<input type="file" accept="image/*" capture="environment" data-photo="${a.id}" style="display:none"></label>`;
+  lierPhotos(z);
+};
+function appeler() {
+  const tel = telPc();
+  if ((!S.ok || !Voix.disponible()) && tel) { location.href = 'tel:' + tel; return; } // pas d'internet : téléphone classique
+  appelerPC({ qs: 'p=' + encodeURIComponent(P), extra: S.pos || {}, tel });
+}
+function confirmer() {
+  audio();
+  const d = document.createElement('div'); d.className = 'plein'; d.id = 'confirme';
+  d.innerHTML = `<h1>Envoyer l'alerte au PC Secours ?</h1><button id="bOui" style="color:#d62828">🚨 OUI, ALERTER ET APPELER</button><button id="bNon" style="background:transparent;color:#fff;border:2px solid #fff;box-shadow:none">Annuler</button>`;
+  document.body.appendChild(d);
+  $('#bNon').onclick = () => { d.remove(); rendu(); };
+  $('#bOui').onclick = () => {
+    const corps = { type: 'alerte', uid: uidc(), t_orig: Date.now() + (S.offset || 0) }; if (S.pos) Object.assign(corps, S.pos);
+    const envoi = req('/api/sig/action', corps);
+    const tel = telPc();
+    const direct = !S.ok || !Voix.disponible();
+    if (direct && tel) location.href = 'tel:' + tel; // pas d'internet : appel téléphonique classique immédiat
+    d.innerHTML = '<h1>⏳ Envoi de l\'alerte…</h1>';
+    envoi.then(r => { d.remove(); bip([660, 880], .12, .3); boucle(true); if (!direct) appelerPC({ qs: 'p=' + encodeURIComponent(P), extra: S.pos || {}, tel }); })
+      .catch(e => {
+        if (!e.code) { FILE.ajouter(corps); S.cleRendu = null; }
+        d.innerHTML = `<h1>⚠ ${e.code ? 'Alerte NON transmise' : 'Pas de réseau'}</h1><p>${esc(e.code ? e.message : 'L\'alerte est enregistrée et partira automatiquement au retour du réseau. Appelez le PC maintenant :')}</p>${tel ? `<a class="btn" href="tel:${tel}" style="color:#d62828;font-size:22px">📞 Appeler le PC</a>` : ''}${e.code ? '<button id="bRe" style="color:#d62828">Réessayer</button>' : ''}<button id="bFerme" style="background:transparent;color:#fff;border:2px solid #fff">Fermer</button>`;
+        if ($('#bRe')) $('#bRe').onclick = () => { d.remove(); confirmer(); }; $('#bFerme').onclick = () => { d.remove(); rendu(); }; });
+  };
+}
+API.pret(() => { app.innerHTML = '<div class="plein" style="background:#1C1C68"><h1>Recherche du PC Secours…</h1><p>Le PC de régulation est-il démarré ? Nouvelle tentative automatique toutes les 5 secondes.</p></div>'; }).then(init);
+</script>
+</body>
+</html>
